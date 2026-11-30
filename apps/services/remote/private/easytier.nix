@@ -90,7 +90,8 @@ in {
       networking.firewall = {
         allowedUDPPorts = [11010];
         allowedTCPPorts = [11010];
-        interfaces.easytier0.allowedTCPPorts = [6080]; # novnc
+        interfaces.easytier0.allowedTCPPorts = [6080 25565]; # novnc
+        interfaces.easytier0.allowedUDPPorts = [25565];
       };
     })
 
