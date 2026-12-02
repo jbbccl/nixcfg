@@ -11,7 +11,11 @@
   userHome = config.users.users.${username}.home;
   defaultDataDir = "/var/lib/minecraft";#"${userHome}/.mc-server";沙箱隔离home目录
   defaultSaveDir = "${userHome}/.minecraft/saves/server";
-  
+
+  authlibInjector = pkgs.fetchurl {
+    url = "https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar";
+    hash = "sha256-nH9DQ+bIIDSVj/tIwUossMhZKL5ygxA84X2gDG1aexA=";
+  };
 in {
   options.apps.game.minecraft-server = {
     enable = lib.mkEnableOption "Minecraft 服务端";
@@ -46,11 +50,12 @@ in {
         "-XX:+DisableExplicitGC"
         "-XX:+PerfDisableSharedMem"
         "-XX:+ExitOnOutOfMemoryError"
+        "-javaagent:${authlibInjector}=https://littleskin.cn/api/yggdrasil"
       ];
 
       serverProperties ={
           server-port = 25565;
-          online-mode = false; # WIP little skin 验证注入
+          online-mode = true;
           white-list = false;
           level-name = levelName;
           spawn-protection = 0;
