@@ -9,7 +9,7 @@
 
   levelName = "world";
   userHome = config.users.users.${username}.home;
-  defaultDataDir = "/var/lib/minecraft";#"${userHome}/.mc-server";
+  defaultDataDir = "/var/lib/minecraft";#"${userHome}/.mc-server";沙箱隔离home目录
   defaultSaveDir = "${userHome}/.minecraft/saves/server";
   
 in {
@@ -48,14 +48,12 @@ in {
         "-XX:+ExitOnOutOfMemoryError"
       ];
 
-      serverProperties =
-        {
+      serverProperties ={
           server-port = 25565;
-          online-mode = false;
+          online-mode = false; # WIP little skin 验证注入
           white-list = false;
           level-name = levelName;
-        }
-        // lib.optionalAttrs (cfg.ip != null) {
+          spawn-protection = 0;
           server-ip = cfg.ip;
         };
     };
@@ -113,6 +111,10 @@ in {
           ''}"
         ];
       };
+    };
+
+    home-manager.users.${username} = { config, ... }: {
+      home.file.".mc-server".source = config.lib.file.mkOutOfStoreSymlink cfg.dataDir;
     };
   };
 }
