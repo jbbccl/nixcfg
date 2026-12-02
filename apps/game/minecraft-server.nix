@@ -1,0 +1,118 @@
+{
+  config,
+  lib,
+  pkgs,
+  username,
+  ...
+}: let
+  cfg = config.apps.game.minecraft-server;
+
+  levelName = "world";
+  userHome = config.users.users.${username}.home;
+  defaultDataDir = "/var/lib/minecraft";#"${userHome}/.mc-server";
+  defaultSaveDir = "${userHome}/.minecraft/saves/server";
+  
+in {
+  options.apps.game.minecraft-server = {
+    enable = lib.mkEnableOption "Minecraft 服务端";
+    ip = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "127.0.0.1";
+    };
+    saveDir = lib.mkOption {
+      type = lib.types.str;
+      default = defaultSaveDir;
+      description = "停服后存档存放的目录，可直接设为单人游戏存档路径";
+    };
+    dataDir = lib.mkOption {
+      type = lib.types.str;
+      default = defaultDataDir;
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    services.minecraft-server = {
+      enable = true;
+      eula = true;
+      declarative = true;
+      openFirewall = true;
+      dataDir = cfg.dataDir;
+
+      jvmOpts = lib.concatStringsSep " " [
+        "-Xms2G"
+        "-Xmx4G"
+        "-XX:+UseZGC"
+        "-XX:+ZGenerational"
+        "-XX:+DisableExplicitGC"
+        "-XX:+PerfDisableSharedMem"
+        "-XX:+ExitOnOutOfMemoryError"
+      ];
+
+      serverProperties =
+        {
+          server-port = 25565;
+          online-mode = false;
+          white-list = false;
+          level-name = levelName;
+        }
+        // lib.optionalAttrs (cfg.ip != null) {
+          server-ip = cfg.ip;
+        };
+    };
+
+    users.users.${username}.extraGroups = [ "minecraft" ];
+    users.users.minecraft.homeMode = "2770";
+
+    systemd.services.minecraft-server = {
+      serviceConfig = {
+        UMask = lib.mkForce "0007";
+
+        # 启动前：将单机存档移入服务端目录，并修正归属为 minecraft
+        ExecStartPre = lib.mkBefore [
+          "+${pkgs.writeShellScript "minecraft-world-prepare" ''
+            set -euo pipefail
+            SERVER_WORLD="${cfg.dataDir}/${levelName}"
+            SINGLE_WORLD="${cfg.saveDir}"
+
+            if [ -d "$SINGLE_WORLD" ] && [ -d "$SERVER_WORLD" ]; then
+              echo "错误: 服务端世界 ($SERVER_WORLD) 与单机存档 ($SINGLE_WORLD) 同时存在，请人工检查避免覆盖" >&2
+              exit 1
+            fi
+
+            if [ -d "$SINGLE_WORLD" ]; then
+              mkdir -p "${cfg.dataDir}"
+              mv -T "$SINGLE_WORLD" "$SERVER_WORLD"
+              chown -R minecraft:minecraft "$SERVER_WORLD"
+              chmod -R u+rwX,g+rwX "$SERVER_WORLD"
+            fi
+
+            # 仅当世界目录已存在时校验 level.dat，允许首次开服自动生成新世界
+            if [ -d "$SERVER_WORLD" ] && [ ! -r "$SERVER_WORLD/level.dat" ]; then
+              echo "错误: $SERVER_WORLD/level.dat 缺失或不可读，存档可能已损坏" >&2
+              exit 1
+            fi
+          ''}"
+        ];
+
+        # 停服后：将世界移回单机存档目录，并把归属权还给当前用户
+        ExecStopPost = lib.mkAfter [
+          "+${pkgs.writeShellScript "minecraft-world-release" ''
+            set -euo pipefail
+            SERVER_WORLD="${cfg.dataDir}/${levelName}"
+            SINGLE_WORLD="${cfg.saveDir}"
+
+            if [ -d "$SERVER_WORLD" ] && [ ! -e "$SINGLE_WORLD" ]; then
+              # 确保父目录存在且归属用户（防止首次开服自动生成的世界无处可放）
+              mkdir -p "$(dirname "$SINGLE_WORLD")"
+              chown ${username}:users "$(dirname "$SINGLE_WORLD")"
+
+              mv -T "$SERVER_WORLD" "$SINGLE_WORLD"
+              chown -R ${username}:users "$SINGLE_WORLD"
+              chmod -R u+rwX,g+rwX "$SINGLE_WORLD"
+            fi
+          ''}"
+        ];
+      };
+    };
+  };
+}
