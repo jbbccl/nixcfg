@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   username,
   ...
 }: let
@@ -10,7 +11,8 @@
 in {
   options.apps.services.ai.hermes.enable = lib.mkEnableOption "hermes-agent (container mode)";
 
-  config = lib.mkIf cfg.enable {
+  # 上游模块未接入时（flake.nix 里 input 注释掉），不能声明 services.hermes-agent。
+  config = lib.mkIf cfg.enable (lib.optionalAttrs (options ? services.hermes-agent) {
     # users.users.${username}.linger = true;
     services.hermes-agent = {
       enable = true;
@@ -69,5 +71,5 @@ in {
       	fi
       done
     '';
-  };
+  });
 }
