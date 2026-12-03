@@ -16,6 +16,9 @@
     url = "https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar";
     hash = "sha256-nH9DQ+bIIDSVj/tIwUossMhZKL5ygxA84X2gDG1aexA=";
   };
+  # 预取 LittleSkin API 元数据，避免开机无网络时 authlib-injector 直接退出
+  # 更新：curl -s https://littleskin.cn/api/yggdrasil | base64 -w0 > apps/game/littleskin-yggdrasil.b64
+  authlibPrefetched = builtins.replaceStrings [ "\n" "\r" ] [ "" "" ] (builtins.readFile ./littleskin-yggdrasil.b64);
 in {
   options.apps.game.minecraft-server = {
     enable = lib.mkEnableOption "Minecraft 服务端";
@@ -46,16 +49,17 @@ in {
         "-Xms2G"
         "-Xmx4G"
         "-XX:+UseZGC"
-        "-XX:+ZGenerational"
         "-XX:+DisableExplicitGC"
         "-XX:+PerfDisableSharedMem"
         "-XX:+ExitOnOutOfMemoryError"
         "-javaagent:${authlibInjector}=https://littleskin.cn/api/yggdrasil"
+        "-Dauthlibinjector.yggdrasil.prefetched=${authlibPrefetched}"
       ];
 
       serverProperties ={
           server-port = 25565;
           online-mode = true;
+          difficulty = "hard"; # 难度还不能继承
           white-list = false;
           level-name = levelName;
           spawn-protection = 0;
@@ -67,6 +71,9 @@ in {
     users.users.minecraft.homeMode = "2770";
 
     systemd.services.minecraft-server = {
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+
       serviceConfig = {
         UMask = lib.mkForce "0007";
 

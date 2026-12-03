@@ -28,7 +28,7 @@
   };
   apps.game={
       misc.enable = true;
-      # minecraft-server.enable = true;
+      minecraft-server.enable = true;
       minecraft-server.ip = "10.144.144.1";
     };
 
