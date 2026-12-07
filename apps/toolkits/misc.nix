@@ -6,6 +6,18 @@
   ...
 }: let
   cfg = config.apps.toolkits.misc;
+  
+  # 2026-12-07 localsend libz.so.1 not found
+  localsend = pkgs.symlinkJoin {
+    name = "localsend";
+    paths = [pkgs.localsend];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      rm $out/bin/localsend_app
+      makeWrapper ${pkgs.localsend}/app/localsend/localsend_app $out/bin/localsend_app \
+        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [pkgs.zlib]}
+    '';
+  };
 in {
   options.apps.toolkits.misc.enable = lib.mkEnableOption "misc desktop apps";
 
@@ -41,6 +53,7 @@ in {
         localsend
         # pomodoro-gtk
         # keepassxc
+        qbittorrent-enhanced
 
         # ── 某些功能 ──────────────────────────────────
         btop

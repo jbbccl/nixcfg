@@ -8,7 +8,7 @@
   config = lib.mkIf config.modules.services.xkb.enable {
     services.xserver.xkb = {
       layout = "us";
-      options = "caps:swapescape";
+      options = "caps:escape"; # "caps:swapescape"
     };
   };
 }

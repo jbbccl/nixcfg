@@ -19,6 +19,39 @@
   # 预取 LittleSkin API 元数据，避免开机无网络时 authlib-injector 直接退出
   # 更新：curl -s https://littleskin.cn/api/yggdrasil | base64 -w0 > apps/game/littleskin-yggdrasil.b64
   authlibPrefetched = builtins.replaceStrings [ "\n" "\r" ] [ "" "" ] (builtins.readFile ./littleskin-yggdrasil.b64);
+
+  # Fabric 服务端（支持 mods 目录）。升级游戏版本时同步改 loader/installer 并更新 hash：
+  # curl -s https://meta.fabricmc.net/v2/versions/loader/${mcVersion} | head
+  mcVersion = "26.3";
+  fabricLoader = "0.20.1";
+  fabricInstaller = "1.1.2";
+
+  fabricServer = pkgs.stdenvNoCC.mkDerivation {
+    pname = "fabric-minecraft-server";
+    version = "${mcVersion}-${fabricLoader}";
+
+    # 启动器首次运行会自行下载原版服务端和依赖库到 dataDir
+    src = pkgs.fetchurl {
+      url = "https://meta.fabricmc.net/v2/versions/loader/${mcVersion}/${fabricLoader}/${fabricInstaller}/server/jar";
+      hash = "sha256-cERpR2VbT48oarqJaqTBmiVejKinMGNu8qYBeuRBXZU=";
+    };
+
+    nativeBuildInputs = [pkgs.makeWrapper];
+    dontUnpack = true;
+
+    installPhase = ''
+      install -Dm644 $src $out/share/fabric/server.jar
+      makeWrapper ${lib.getExe pkgs.openjdk25_headless} $out/bin/minecraft-server \
+        --append-flags "-jar $out/share/fabric/server.jar nogui" \
+        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [pkgs.udev]}
+    '';
+  };
+
+  # Distant Horizons 服务端：与客户端 ~/.minecraft/mods 的 3.4.0 同一文件（自带 Fabric API）
+  distantHorizons = pkgs.fetchurl {
+    url = "https://cdn.modrinth.com/data/uCdwusMi/versions/76CRwgQe/DistantHorizons-3.4.0-26.3-fabric-neoforge.jar";
+    hash = "sha256-fabZ58GEe6wRPZzz+5SrvBlX/uA/iya3SlD2ZnvmRGI=";
+  };
 in {
   options.apps.game.minecraft-server = {
     enable = lib.mkEnableOption "Minecraft 服务端";
@@ -44,6 +77,7 @@ in {
       declarative = true;
       openFirewall = true;
       dataDir = cfg.dataDir;
+      package = fabricServer;
 
       jvmOpts = lib.concatStringsSep " " [
         "-Xms2G"
@@ -81,6 +115,12 @@ in {
         ExecStartPre = lib.mkBefore [
           "+${pkgs.writeShellScript "minecraft-world-prepare" ''
             set -euo pipefail
+
+            # mods 目录：Fabric 从这里加载模组，组内可直接写入
+            install -d -o minecraft -g minecraft -m 2770 "${cfg.dataDir}/mods"
+            ln -sfn ${distantHorizons} "${cfg.dataDir}/mods/distant-horizons.jar"
+            # -----
+
             SERVER_WORLD="${cfg.dataDir}/${levelName}"
             SINGLE_WORLD="${cfg.saveDir}"
 
