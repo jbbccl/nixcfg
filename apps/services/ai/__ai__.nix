@@ -38,6 +38,7 @@ in {
     ./pi/pi.nix
     ./grok/grok.nix
     ./dsh/dsh.nix
+    ./antigravity/antigravity.nix
   ];
 
   config = lib.mkIf cfg.enable {
