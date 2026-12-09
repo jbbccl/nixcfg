@@ -12,7 +12,8 @@ in {
     # programs.firefox.enable = true;	# 15
     environment.systemPackages = with pkgs; [
       # ungoogled-chromium	# 20
-      brave # 25
+      brave-origin # 25
+      # brave
       # librewolf
       # floorp-bin	# 11.5
     ];

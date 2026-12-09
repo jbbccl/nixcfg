@@ -15,6 +15,7 @@
   };
 
   apps.services = {
+    monitoring.enable = true;
     remote.private = {
       vnc.enable = true;
       streaming.enable = true;
