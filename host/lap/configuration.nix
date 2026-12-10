@@ -15,7 +15,11 @@
   };
 
   apps.services = {
-    monitoring.enable = true;
+    k8s = {
+      k3s.enable = true;
+      kind.enable = true;
+      # prometheus.enable = true;
+    };
     remote.private = {
       vnc.enable = true;
       streaming.enable = true;

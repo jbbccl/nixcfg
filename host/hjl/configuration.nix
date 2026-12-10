@@ -57,7 +57,11 @@
                     peers = ["wss://app.bigdogbarks.top"];
                 };
             };
-            monitoring.enable = false;
+            k8s = {
+                k3s.enable = false;
+                prometheus.enable = false;
+                kind.enable = false;
+            };
         };
         game={
             steam.enable = false;

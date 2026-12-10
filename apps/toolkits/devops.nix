@@ -20,7 +20,7 @@ in {
     ];
 
     # k9s / 上游 kubectl / stern 只认 ~/.kube/config; k3s 的 kubeconfig 在 /etc
-    systemd.tmpfiles.rules = lib.mkIf config.apps.services.monitoring.k3s.enable [
+    systemd.tmpfiles.rules = lib.mkIf config.apps.services.k8s.k3s.enable [
       "d /home/${username}/.kube 0755 ${username} users -"
       "L+ /home/${username}/.kube/config - - - - /etc/rancher/k3s/k3s.yaml"
     ];

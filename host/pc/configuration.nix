@@ -12,7 +12,10 @@
   services.upower.enable = lib.mkForce false;
  
   apps.services = {
-    # monitoring.enable = true;
+    # k8s = {
+    #   k3s.enable = true;
+    #   prometheus.enable = true;
+    # };
     remote.private = {
       vnc.enable = true;
       vnc.auto = true;

@@ -3,9 +3,9 @@
   lib,
   ...
 }: let
-  cfg = config.apps.services.monitoring.prometheus;
+  cfg = config.apps.services.k8s.prometheus;
 in {
-  options.apps.services.monitoring.prometheus = {
+  options.apps.services.k8s.prometheus = {
     enable = lib.mkEnableOption "kube-prometheus-stack inside k3s";
 
     namespace = lib.mkOption {
@@ -15,7 +15,7 @@ in {
     };
   };
 
-  config = lib.mkIf (cfg.enable && config.apps.services.monitoring.k3s.enable) {
+  config = lib.mkIf (cfg.enable && config.apps.services.k8s.k3s.enable) {
     services.k3s.autoDeployCharts.kube-prometheus-stack = {
       name = "kube-prometheus-stack";
       repo = "https://prometheus-community.github.io/helm-charts";

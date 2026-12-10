@@ -42,7 +42,11 @@
       #   vnc.reverseProxy = true;
       #   easytier.enable = true;
       # };
-      # monitoring.enable = true;
+      k8s = {
+        kind.enable = true;
+        # k3s.enable = true;
+        # prometheus.enable = true;
+      };
     };
 
     pentest = {
