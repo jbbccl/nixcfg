@@ -9,8 +9,6 @@ in {
 
   imports = [
     ./mihomo/__mihomo__.nix
-    ./dae/daed.nix
-    ./dae/dae.nix
   ];
 
   config = lib.mkIf cfg.enable {

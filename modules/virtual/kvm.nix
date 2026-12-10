@@ -28,7 +28,6 @@ in {
     };
 
     environment.systemPackages = with pkgs; [
-      qemu
       qemu_kvm
       OVMFFull
     ];

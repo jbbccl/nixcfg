@@ -12,12 +12,11 @@ in {
     ./gtk.nix
     ./qt.nix
     ./cursor.nix
-    ./stylix.nix
   ];
 
   options.desktop.base = {
     theme = lib.mkOption {
-      type = lib.types.nullOr (lib.types.enum ["stylix" "manual"]);
+      type = lib.types.nullOr (lib.types.enum ["manual"]);
       default = null;
     };
 
@@ -64,6 +63,5 @@ in {
     desktop.base.gtk.enable = mkThemeEnable "manual";
     desktop.base.qt.enable = mkThemeEnable "manual";
     desktop.base.cursor.enable = mkThemeEnable "manual";
-    desktop.base.stylix.enable = mkThemeEnable "stylix";
   };
 }

@@ -12,7 +12,7 @@
   };
   users.users.${username}.extraGroups = ["networkmanager"];
 
-  systemd.services.NetworkManager-wait-online.environment.NM_ONLINE_TIMEOUT = "10";
+  systemd.services.NetworkManager-wait-online.enable = false;
 
   boot.kernel.sysctl = {
     "net.ipv4.ip_forward" = 1;

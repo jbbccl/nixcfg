@@ -23,6 +23,8 @@
     "vm.watermark_scale_factor" = 125;
   };
 
+  services.earlyoom.enable = true;
+
   # 大构建时让出 CPU/IO, 保持桌面响应
   nix.daemonCPUSchedPolicy = "batch";
   nix.daemonIOSchedClass = "idle";
@@ -42,7 +44,8 @@
     experimental-features = ["nix-command" "flakes"];
     max-jobs = "auto";
     cores = 0;
-    auto-optimise-store = true;
+    # 已有每日定时 nix.optimise，关闭实时优化避免拖慢每次 rebuild
+    auto-optimise-store = false;
   };
 
   nix.optimise = {

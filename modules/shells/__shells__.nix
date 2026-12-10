@@ -8,7 +8,6 @@
   options.modules.shells.enable = lib.mkEnableOption "shells";
 
   imports = [
-    # ./bash/bash.nix
     ./fish/fish.nix
     ./zsh/zsh.nix
   ];

@@ -10,7 +10,6 @@
 in {
   imports = [
     ./kitty.nix
-    ./alacritty.nix
   ];
 
   config = lib.mkIf config.desktop.term.kitty.enable {

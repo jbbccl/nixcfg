@@ -28,15 +28,11 @@
     esac
   '';
 in {
-  options.apps.services.ai.enable = lib.mkEnableOption "AI services (litellm, hermes, opencode, grok)";
+  options.apps.services.ai.enable = lib.mkEnableOption "AI services";
 
   imports = [
-    ./litellm/litellm.nix
-    ./hermes/hermes.nix
-    ./herdr/herdr.nix
     ./opencode/opencode.nix
     ./pi/pi.nix
-    ./grok/grok.nix
     ./dsh/dsh.nix
     ./antigravity/antigravity.nix
   ];

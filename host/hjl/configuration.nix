@@ -20,13 +20,9 @@
     core.user.username = "hjl";
 
     apps = {
-        toolkits ={
-            # mcu.enable = true;
-            # fpga.enable = true;
+        toolkits = {
             misc.enable = true;
             typst.enable = true;
-            latex.enable = false;
-            hive.enable = false;
             vm-managers.enable = true;
             git.enable = true;
             neovim.enable = true;
@@ -35,16 +31,10 @@
 
         services = {
             ai.enable = true;
-            ai.hermes.enable = false;
-            ai.litellm.enable = false;
             ai.opencode.enable = true;
             ai.pi.enable = true;
-            ai.grok.enable = false;
             proxy.enable = true;
             proxy.mihomo.enable = true;
-            # proxy.daed.enable = true;# TODO WPI
-            # proxy.dae.enable  = true;
-            remote.public.ingress.enable = false;
             remote.private = {
                 vnc.enable = true;
                 vnc.auto = true;
@@ -58,23 +48,17 @@
             };
             k8s = {
                 k3s.enable = false;
-                prometheus.enable = false;
                 kind.enable = false;
             };
         };
-        game={
-            steam.enable = false;
+        game = {
             wine.enable = false;
-            linuwowo.enable = false;
             misc.enable = true;
         };
         pentest = {
             misc.enable = false;
-            c2.enable = false;
-            pwndbg.enable = false;
             wireshark.enable = false;
             yakit.enable = false;
-            # yakit.chromePath = "/run/current-system/sw/bin/brave";
         };
     };
 }

@@ -15,29 +15,8 @@
 
     nixpkgs.follows = "nixpkgs-unstable";
 
-    pwndbg = {
-      url = "github:pwndbg/pwndbg";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     home-manager = {
       url = "github:nix-community/home-manager";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    nixvim = {
-      url = "github:nix-community/nixvim";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # 2026-11-12
-    droidloom = {
-      url = "github:pharra/droidloom-flake/d4521ba871280e3223ebc38d64bdc81b4eda4fbe";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    mango = {
-      url = "github:DreamMaoMao/mango";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -45,21 +24,6 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # hermes-agent = {
-    #   url = "github:NousResearch/hermes-agent";
-    #   inputs.nixpkgs.follows = "nixpkgs";
-    # };
-
-    stylix = {
-      url = "github:nix-community/stylix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # herdr = {
-    #   url = "github:herdrdev/herdr";
-    #   inputs.nixpkgs.follows = "nixpkgs";
-    # };
 
     # 固定 2026-11-26 rev
     deepseek-harness = {
@@ -77,23 +41,16 @@
 
     sharedModules = [
       inputs.home-manager.nixosModules.home-manager
-      inputs.nixvim.nixosModules.nixvim
       inputs.sops-nix.nixosModules.sops
-      inputs.mango.nixosModules.mango
-      inputs.stylix.nixosModules.stylix
       ({username, ...}: {
         system.stateVersion = "25.11";
-        nixpkgs.overlays = [
-          (final: prev: {
-            stable = import inputs.nixpkgs-stable {
-              inherit system;
-              config.allowUnfree = true;
-            };
-          })
-        ];
-        home-manager.backupFileExtension = "backup";
-        home-manager.startAsUserService = nixpkgs.lib.mkDefault true;
-        home-manager.users.${username}.home.stateVersion = "26.05";
+        home-manager = {
+          useGlobalPkgs = true;
+          useUserPackages = true;
+          backupFileExtension = "backup";
+          startAsUserService = nixpkgs.lib.mkDefault true;
+          users.${username}.home.stateVersion = "26.05";
+        };
       })
     ];
 

@@ -31,8 +31,6 @@
   modules.shells.enable = true;
   modules.shells.fish.enable = true;
 
-  desktop.browser.firefox.enable = false;
-
   # ISO 用户是 nixos, 默认路径 secrets/nixos 不存在会让 sops 断言失败;
   # 指向 e 的目录即可构建, 运行时没有私钥, 解密失败可忽略。
   secrets.path = "${self}/secrets/e";
@@ -48,7 +46,10 @@
 
   environment.systemPackages = with pkgs; [
     kdePackages.partitionmanager
-    stable.flclash
+    (import inputs.nixpkgs-stable {
+      system = pkgs.stdenv.hostPlatform.system;
+      config.allowUnfree = true;
+    }).flclash
   ];
 
   environment.etc."nixos/flake".source = self;

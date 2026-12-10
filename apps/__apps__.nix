@@ -7,61 +7,37 @@
   ];
 
   config.apps = lib.mkDefault {
-    toolkits ={
+    toolkits = {
       disk.enable = true;
-      # mcu.enable = true;
-      # fpga.enable = true;
       misc.enable = true;
       typst.enable = true;
-      # # latex.enable = true;
-      # # hive.enable = true;
-      # vm-managers.enable = true;
       git.enable = true;
-      # neovim.enable = true;
       yazi.enable = true;
     };
 
     services = {
-      ai.enable = true;
-      # ai.hermes.enable = true;
-      # ai.herdr.enable = true;
-      # ai.litellm.enable = true;
-      # ai.opencode.enable = true;
-      ai.pi.enable = true;
-      ai.dsh.enable = true;
-      ai.antigravity.enable = true;
-      # ai.grok.enable = true;
-      proxy.enable = true;
-      proxy.mihomo.enable = true;
-      # proxy.daed.enable = true;# TODO WPI
-      # proxy.dae.enable  = true;
-      # remote.public.ingress.enable = true;
-      # remote.private = {
-      #   vnc.enable = true;
-      #   vnc.reverseProxy = true;
-      #   easytier.enable = true;
-      # };
-      k8s = {
-        kind.enable = true;
-        # k3s.enable = true;
-        # prometheus.enable = true;
+      ai = {
+        enable = true;
+        pi.enable = true;
+        dsh.enable = true;
+        antigravity.enable = true;
       };
+      proxy = {
+        enable = true;
+        mihomo.enable = true;
+      };
+      k8s.kind.enable = true;
     };
 
     pentest = {
       misc.enable = true;
-      # c2.enable = true;
-      # pwndbg.enable = true;
       wireshark.enable = true;
       yakit.enable = true;
       yakit.chromePath = "/run/current-system/sw/bin/brave-origin";
     };
 
-    game={
-      # steam.enable = true;
+    game = {
       wine.enable = true;
-      # linuwowo.enable = true;
-      # misc.enable = true;
     };
   };
 }
