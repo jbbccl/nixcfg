@@ -6,13 +6,9 @@
   ...
 }: let
   cfg = config.desktop.editor.vscodium;
-  codium-with-code = pkgs.symlinkJoin {
-    name = "codium-with-code";
-    paths = [pkgs.vscodium];
-    postBuild = ''
-      ln -sf codium $out/bin/code
-    '';
-  };
+  codeAlias = pkgs.writeShellScriptBin "code" ''
+    exec ${pkgs.vscodium}/bin/codium "$@"
+  '';
   declarativeSettings = {
     "editor.fontSize" = 17;
     "window.zoomLevel" = 1;
@@ -82,7 +78,7 @@ in {
         echo "$merged" > "$settings"
         chmod 644 "$settings"
       '';
-      home.packages = [codium-with-code];
+      home.packages = [codeAlias];
     };
   };
 }

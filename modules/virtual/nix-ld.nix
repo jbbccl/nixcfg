@@ -34,7 +34,6 @@ in {
         util-linux
         libGL
         libglvnd
-        vulkan-loader
         libxkbcommon
         fontconfig
         freetype

@@ -6,11 +6,12 @@
   ...
 }: let
   cfg = config.desktop.input.rime;
-  rime-ice = pkgs.callPackage ./rime-ice.nix {};
   rime-data = pkgs.runCommand "rime-data" {} ''
     mkdir -p $out
-    cp -r ${rime-ice}/share/rime-data/* $out/
-    cp ${./share}/* $out/
+    ln -s ${pkgs.rime-ice}/share/rime-data/* $out/
+    # build 必须由 librime 运行时可写，不能链到只读 /nix/store
+    rm -f $out/build $out/default.yaml $out/custom_phrase.txt $out/AGENTS.md $out/LICENSE $out/recipe.yaml
+    ln -sf ${./share}/* $out/
   '';
 in {
   options.desktop.input.rime = {
@@ -23,7 +24,6 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [rime-ice];
     home-manager.users.${username}.home.file.${cfg.shareDir} = {
       source = rime-data;
       force = true;
