@@ -19,7 +19,6 @@
       git.enable = true;
       # neovim.enable = true;
       yazi.enable = true;
-      # # devops.enable = true;
     };
 
     services = {
