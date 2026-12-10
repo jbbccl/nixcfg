@@ -60,7 +60,7 @@
 
     game={
       # steam.enable = true;
-      # wine.enable = true;
+      wine.enable = true;
       # linuwowo.enable = true;
       # misc.enable = true;
     };

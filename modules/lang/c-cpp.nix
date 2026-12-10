@@ -11,6 +11,7 @@ lib.mkIf (builtins.elem "c-cpp" config.modules.lang.list) {
     clang-tools
     gnumake
     cmake
+    just
     gdb
     lldb
     pkg-config
