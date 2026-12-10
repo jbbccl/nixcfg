@@ -44,6 +44,10 @@
     experimental-features = ["nix-command" "flakes"];
     max-jobs = "auto";
     cores = 0;
+    connect-timeout = 5;
+    fallback = true;
+    min-free = 5 * 1024 * 1024 * 1024;
+    max-free = 15 * 1024 * 1024 * 1024;
     # 已有每日定时 nix.optimise，关闭实时优化避免拖慢每次 rebuild
     auto-optimise-store = false;
   };

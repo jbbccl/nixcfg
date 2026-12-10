@@ -43,7 +43,7 @@ in {
   config = lib.mkIf cfg.enable {
     programs.direnv.enable = true;
     
-    home-manager.users.${username} = {
+    home-manager.users.${username} = {lib, ...}: {
       programs.vscodium = {
         enable = true;
         # workaround 更新后插件安装流程变化，会把不可变扩展标记成已移除
@@ -66,17 +66,24 @@ in {
           userSettings = {};
         };
       };
-      home.activation.z_vscode_merge_settings = ''
+      home.activation.z_vscode_merge_settings = lib.hm.dag.entryAfter ["writeBoundary"] ''
         settings="$HOME/.config/VSCodium/User/settings.json"
         declarative="${declarativeSettingsFile}"
         mkdir -p "$(dirname "$settings")"
-        if [ -f "$settings" ]; then
-          merged=$(${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$settings" "$declarative")
+        tmp="$(mktemp "$settings.XXXXXX")"
+        if [ -s "$settings" ]; then
+          if ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$settings" "$declarative" > "$tmp"; then
+            chmod 644 "$tmp"
+            mv "$tmp" "$settings"
+          else
+            rm -f "$tmp"
+            echo "warn: skipped VSCodium settings merge (invalid JSON in $settings)" >&2
+          fi
         else
-          merged=$(cat "$declarative")
+          cp "$declarative" "$tmp"
+          chmod 644 "$tmp"
+          mv "$tmp" "$settings"
         fi
-        echo "$merged" > "$settings"
-        chmod 644 "$settings"
       '';
       home.packages = [codeAlias];
     };
