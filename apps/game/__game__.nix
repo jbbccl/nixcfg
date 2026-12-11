@@ -6,5 +6,6 @@
   imports = [
     ./wine.nix
     ./misc.nix
+    ./linuwowo.nix
   ];
 }
