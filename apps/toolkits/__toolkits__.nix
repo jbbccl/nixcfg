@@ -13,5 +13,6 @@
     ./typst.nix
     ./vm-managers.nix
     ./disk.nix
+    ./safeeyes.nix
   ];
 }

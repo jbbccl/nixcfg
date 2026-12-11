@@ -65,27 +65,11 @@ in {
         jq
         openssl
         xeyes
-        safeeyes
 
         # ── misc ───────────────────────────────────
         bubblewrap
         mariadb.client
       ];
-      systemd.user.services.safeeyes = {
-        Unit = {
-          Description = "SafeEyes eye strain prevention";
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-        };
-        Service = {
-          ExecStart = "${pkgs.safeeyes}/bin/safeeyes";
-          Restart = "on-failure";
-        };
-        Install = {
-          WantedBy = [ "graphical-session.target" ];
-        };
-      };
-      
     };
   };
 }

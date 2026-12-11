@@ -13,7 +13,7 @@
     HandleLidSwitchDocked = "suspend";
     HoldoffTimeoutSec = "5s";
   };
-
+  apps.toolkits.safeeyes.enable = true;
   apps.services = {
     k8s = {
       k3s.enable = true;
