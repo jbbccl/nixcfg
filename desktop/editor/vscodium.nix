@@ -14,6 +14,7 @@
     "window.zoomLevel" = 1;
     "editor.fontFamily" = "'Maple Mono NF CN', Maple Mono NF CN";
     "workbench.colorTheme" = "Catppuccin Macchiato";
+    "basedpyright.analysis.typeCheckingMode" = "standard";
     # tectonic 按需拉取宏包，直连 data1.fullyjustified.net 不通，走 mihomo mixed-port
     "latex-workshop.latex.tools" = [
       {

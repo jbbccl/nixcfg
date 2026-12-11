@@ -7,5 +7,6 @@
     ./wine.nix
     ./misc.nix
     ./linuwowo.nix
+    ./gamepad
   ];
 }

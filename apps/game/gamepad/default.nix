@@ -1,0 +1,101 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  cfg = config.apps.game.gamepad;
+  python = pkgs.python3.withPackages (ps: [ps.evdev]);
+  keymapFile = pkgs.writeText "kbd-gamepad-keymap.json" (builtins.toJSON cfg.keymap);
+
+  gamepadControls = [
+    "ls_up"
+    "ls_down"
+    "ls_left"
+    "ls_right"
+    "l3"
+    "rs_up"
+    "rs_down"
+    "rs_left"
+    "rs_right"
+    "r3"
+    "dpad_up"
+    "dpad_down"
+    "dpad_left"
+    "dpad_right"
+    "a"
+    "b"
+    "x"
+    "y"
+    "lb"
+    "rb"
+    "lt"
+    "rt"
+    "start"
+    "select"
+    "guide"
+  ];
+in {
+  options.apps.game.gamepad = {
+    enable = lib.mkEnableOption "Virtual Xbox 360 gamepad mapped from a dedicated keyboard";
+
+    device = lib.mkOption {
+      type = lib.types.str;
+      default = "/dev/input/by-id/usb-2a7a_USB_Keyboard-event-kbd";
+      description = "Stable evdev path (/dev/input/by-id/... or /dev/input/by-path/...) of the keyboard to grab.";
+    };
+
+    autoStart = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Start kbd-gamepad automatically at boot.";
+    };
+
+    keymap = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.enum gamepadControls);
+      default = {
+        KEY_W = "ls_up";
+        KEY_S = "ls_down";
+        KEY_A = "ls_left";
+        KEY_D = "ls_right";
+        KEY_Q = "l3";
+        KEY_UP = "rs_up";
+        KEY_DOWN = "rs_down";
+        KEY_LEFT = "rs_left";
+        KEY_RIGHT = "rs_right";
+        KEY_E = "r3";
+        KEY_Z = "dpad_up";
+        KEY_X = "dpad_down";
+        KEY_C = "dpad_left";
+        KEY_V = "dpad_right";
+        KEY_J = "a";
+        KEY_K = "b";
+        KEY_U = "y";
+        KEY_I = "x";
+        KEY_Y = "lb";
+        KEY_O = "rb";
+        KEY_H = "lt";
+        KEY_L = "rt";
+        KEY_ESC = "start";
+        KEY_B = "select";
+        KEY_N = "guide";
+      };
+      description = "Mapping from Linux KEY_* names to virtual Xbox 360 gamepad controls.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    hardware.uinput.enable = true;
+
+    systemd.services.kbd-gamepad = {
+      description = "Virtual Xbox 360 gamepad from dedicated keyboard";
+      wantedBy = lib.optionals cfg.autoStart ["multi-user.target"];
+      after = ["systemd-udevd.service"];
+      serviceConfig = {
+        ExecStart = "${python}/bin/python3 ${./gamepad.py} ${lib.escapeShellArg cfg.device} ${keymapFile}";
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+    };
+  };
+}

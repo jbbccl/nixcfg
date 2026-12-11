@@ -32,6 +32,7 @@
   apps.game = {
     misc.enable = true;
     linuwowo.enable = true;
+    gamepad.enable = true;
   };
 
   # networking.interfaces.enp7s0.macAddress = "0A:1B:2C:3D:4E:5F";

@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+# pyright: reportMissingImports=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+import json
+import os
+import signal
+import sys
+import time
+from evdev import AbsInfo, InputDevice, UInput, ecodes
+
+BUTTONS = {
+    "a": ecodes.BTN_SOUTH,
+    "b": ecodes.BTN_EAST,
+    "x": ecodes.BTN_WEST,
+    "y": ecodes.BTN_NORTH,
+    "lb": ecodes.BTN_TL,
+    "rb": ecodes.BTN_TR,
+    "start": ecodes.BTN_START,
+    "select": ecodes.BTN_SELECT,
+    "guide": ecodes.BTN_MODE,
+    "l3": ecodes.BTN_THUMBL,
+    "r3": ecodes.BTN_THUMBR,
+}
+
+TRIGGERS = {
+    "lt": ecodes.ABS_Z,
+    "rt": ecodes.ABS_RZ,
+}
+
+AXIS_PAIRS = {
+    "ls_x": (ecodes.ABS_X, "ls_left", "ls_right", -32768, 32767),
+    "ls_y": (ecodes.ABS_Y, "ls_up", "ls_down", -32768, 32767),
+    "rs_x": (ecodes.ABS_RX, "rs_left", "rs_right", -32768, 32767),
+    "rs_y": (ecodes.ABS_RY, "rs_up", "rs_down", -32768, 32767),
+    "dpad_x": (ecodes.ABS_HAT0X, "dpad_left", "dpad_right", -1, 1),
+    "dpad_y": (ecodes.ABS_HAT0Y, "dpad_up", "dpad_down", -1, 1),
+}
+
+CONTROL_TO_AXIS = {
+    neg: axis_key
+    for axis_key, (_, neg, pos, _, _) in AXIS_PAIRS.items()
+} | {
+    pos: axis_key
+    for axis_key, (_, neg, pos, _, _) in AXIS_PAIRS.items()
+}
+
+STICK_ABS = AbsInfo(value=0, min=-32768, max=32767, fuzz=16, flat=128, resolution=0)
+TRIGGER_ABS = AbsInfo(value=0, min=0, max=255, fuzz=0, flat=0, resolution=0)
+HAT_ABS = AbsInfo(value=0, min=-1, max=1, fuzz=0, flat=0, resolution=0)
+
+CAPABILITIES = {
+    ecodes.EV_KEY: list(BUTTONS.values()),
+    ecodes.EV_ABS: [
+        (ecodes.ABS_X, STICK_ABS),
+        (ecodes.ABS_Y, STICK_ABS),
+        (ecodes.ABS_Z, TRIGGER_ABS),
+        (ecodes.ABS_RX, STICK_ABS),
+        (ecodes.ABS_RY, STICK_ABS),
+        (ecodes.ABS_RZ, TRIGGER_ABS),
+        (ecodes.ABS_HAT0X, HAT_ABS),
+        (ecodes.ABS_HAT0Y, HAT_ABS),
+    ],
+}
+
+def handle_signal(_signum, _frame):
+    raise SystemExit(0)
+
+
+def load_keymap(path):
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    keymap = {}
+    for key_name, control in raw.items():
+        code = getattr(ecodes, key_name, None)
+        if code is None:
+            raise ValueError(f"Unknown key name: {key_name}")
+        keymap[code] = control
+    return keymap
+
+
+def run_device(device_path, keymap):
+    dev = InputDevice(device_path)
+    ui = None
+    pressed = set()
+    try:
+        dev.grab()
+        ui = UInput(
+            CAPABILITIES,
+            name="Microsoft X-Box 360 pad",
+            vendor=0x045E,
+            product=0x028E,
+            version=0x0110,
+            bustype=ecodes.BUS_USB,
+        )
+        for event in dev.read_loop():
+            if event.type != ecodes.EV_KEY or event.value == 2:
+                continue
+            control = keymap.get(event.code)
+            if control is None:
+                continue
+            if event.value == 1:
+                pressed.add(control)
+            else:
+                pressed.discard(control)
+
+            if control in BUTTONS:
+                ui.write(ecodes.EV_KEY, BUTTONS[control], 1 if control in pressed else 0)
+            elif control in TRIGGERS:
+                ui.write(ecodes.EV_ABS, TRIGGERS[control], 255 if control in pressed else 0)
+            elif control in CONTROL_TO_AXIS:
+                axis_code, neg, pos, neg_val, pos_val = AXIS_PAIRS[CONTROL_TO_AXIS[control]]
+                val = 0
+                if neg in pressed and pos not in pressed:
+                    val = neg_val
+                elif pos in pressed and neg not in pressed:
+                    val = pos_val
+                ui.write(ecodes.EV_ABS, axis_code, val)
+            ui.syn()
+    finally:
+        if ui is not None:
+            ui.close()
+        try:
+            dev.ungrab()
+        except OSError:
+            pass
+        dev.close()
+
+
+def main():
+    if len(sys.argv) != 3:
+        print(f"Usage: {sys.argv[0]} <device_path> <keymap_json>", file=sys.stderr)
+        sys.exit(1)
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
+
+    device_path = sys.argv[1]
+    keymap = load_keymap(sys.argv[2])
+
+    while True:
+        if not os.path.exists(device_path):
+            time.sleep(1)
+            continue
+        try:
+            run_device(device_path, keymap)
+        except OSError:
+            time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()

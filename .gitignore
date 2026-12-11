@@ -9,6 +9,8 @@ result
 result-*
 *.swp
 *.swo
+__pycache__/
+*.py[cod]
 
 # Secrets
 # secrets/*.yaml
