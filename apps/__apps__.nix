@@ -10,6 +10,7 @@
     toolkits = {
       disk.enable = true;
       misc.enable = true;
+      neovim.enable = true;
       typst.enable = true;
       git.enable = true;
       yazi.enable = true;
