@@ -28,6 +28,17 @@ in {
       allowedUDPPorts = [53317];
     };
 
+    xdg.mime.defaultApplications = lib.genAttrs [
+      "image/png"
+      "image/jpeg"
+      "image/webp"
+      "image/gif"
+      "image/avif"
+      "image/bmp"
+      "image/svg+xml"
+      "image/tiff"
+    ] (_: "org.kde.gwenview.desktop");
+
     home-manager.users.${username} = {
       home.packages = with pkgs; [
         # ── editor ────────────────────────────────────
@@ -58,6 +69,8 @@ in {
         # ── 某些功能 ──────────────────────────────────
         btop
         kdePackages.filelight
+        kdePackages.gwenview
+        kdePackages.kimageformats
         xfce4-taskmanager
 
         # ── xjb ───────────────────────────────────────
