@@ -47,7 +47,7 @@ in {
   config = lib.mkIf cfg.enable {
     security.allowUserNamespaces = true;
     home-manager.users.${username}.home.packages = [
-      pkgs.antigravity-ide
+      # pkgs.antigravity-ide
       agyFhs
     ];
   };

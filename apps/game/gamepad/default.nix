@@ -63,7 +63,7 @@ in {
         KEY_DOWN = "rs_down";
         KEY_LEFT = "rs_left";
         KEY_RIGHT = "rs_right";
-        KEY_E = "r3";
+        KEY_G = "r3";
         KEY_Z = "dpad_up";
         KEY_X = "dpad_down";
         KEY_C = "dpad_left";
