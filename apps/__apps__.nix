@@ -14,6 +14,7 @@
       typst.enable = true;
       git.enable = true;
       yazi.enable = true;
+      mpv.enable = true;
     };
 
     services = {

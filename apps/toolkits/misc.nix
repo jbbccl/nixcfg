@@ -45,7 +45,7 @@ in {
         # 不要浏览器源, 省掉 cef (0.4G)
         (obs-studio.override {browserSupport = false;})
         # showmethekey
-        vlc
+        # vlc
 
         # ── apps ──────────────────────────────────────
         # bottles

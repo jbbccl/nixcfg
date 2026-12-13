@@ -14,5 +14,6 @@
     ./vm-managers.nix
     ./disk.nix
     ./safeeyes.nix
+    ./mpv.nix
   ];
 }
