@@ -13,6 +13,7 @@
     HandleLidSwitchDocked = "suspend";
     HoldoffTimeoutSec = "5s";
   };
+  desktop.winMgr.base.xwayland.scale = 1.5;
   apps.toolkits.safeeyes.enable = true;
   apps.services = {
     k8s = {

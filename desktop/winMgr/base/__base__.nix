@@ -9,6 +9,7 @@ in {
   imports = [
     ./polkit.nix
     ./xdg.nix
+    ./xwayland.nix
   ];
 
   options.desktop.winMgr.base.enable = lib.mkEnableOption "base";
@@ -16,11 +17,10 @@ in {
   config = lib.mkIf cfg.enable {
     desktop.winMgr.base.polkit.enable = lib.mkDefault true;
     desktop.winMgr.base.xdg.enable = lib.mkDefault true;
+    desktop.winMgr.base.xwayland.enable = lib.mkDefault true;
 
     environment.systemPackages = with pkgs; [
-      xauth
       wl-clipboard
-      xwayland-satellite
     ];
 
     programs.uwsm.enable = true;

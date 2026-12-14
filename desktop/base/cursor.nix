@@ -15,6 +15,7 @@ in {
       home.pointerCursor = {
         enable = true;
         gtk.enable = true;
+        x11.enable = true;
         name = base.cursorName;
         package = base.cursorPackage;
         size = base.cursorSize;
