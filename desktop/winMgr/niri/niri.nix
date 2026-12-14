@@ -33,6 +33,7 @@
     };
 in {
   options.desktop.winMgr.niri.enable = lib.mkEnableOption "niri window manager";
+  options.desktop.winMgr.niri.mouseAccelSpeed = opt (lib.types.nullOr (lib.types.numbers.between (-1) 1)) null;
   options.desktop.winMgr.niri.outputs = lib.mkOption {
     type = lib.types.attrsOf (lib.types.submodule {
       options = {
@@ -64,6 +65,16 @@ in {
       };
       "niri/output.kdl" = {
         text = mkNiriOutputKdl cfg.outputs;
+        force = true;
+      };
+      "niri/input.kdl" = {
+        text = lib.optionalString (cfg.mouseAccelSpeed != null) ''
+          input {
+              mouse {
+                  accel-speed ${builtins.toString cfg.mouseAccelSpeed}
+              }
+          }
+        '';
         force = true;
       };
     };

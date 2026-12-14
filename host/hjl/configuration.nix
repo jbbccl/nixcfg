@@ -18,6 +18,7 @@
     
     secrets.path = "${self}/secrets/hjl";
     core.user.username = "hjl";
+    desktop.winMgr.niri.mouseAccelSpeed = -0.2;
 
     apps = {
         toolkits = {
@@ -54,6 +55,7 @@
         game = {
             wine.enable = false;
             misc.enable = true;
+            steam.enable = true;
         };
         pentest = {
             misc.enable = false;
