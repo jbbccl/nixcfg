@@ -8,25 +8,20 @@
   cfg = config.desktop.base.gtk;
   base = config.desktop.base;
 in {
-  options.desktop.base.gtk = lib.mkOption {
-    type = lib.types.submodule {
-      options = {
-        enable = lib.mkEnableOption "GTK theming";
-        themeName = lib.mkOption {
-          type = lib.types.str;
-          default = "catppuccin-macchiato-blue-standard";
-        };
-        themePackage = lib.mkOption {
-          type = lib.types.package;
-          default = pkgs.catppuccin-gtk.override {
-            accents = ["blue"];
-            size = "standard";
-            variant = "macchiato";
-          };
-        };
+  options.desktop.base.gtk = {
+    enable = lib.mkEnableOption "GTK theming";
+    themeName = lib.mkOption {
+      type = lib.types.str;
+      default = "catppuccin-macchiato-blue-standard";
+    };
+    themePackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.catppuccin-gtk.override {
+        accents = ["blue"];
+        size = "standard";
+        variant = "macchiato";
       };
     };
-    default = {};
   };
 
   config = lib.mkIf cfg.enable {
@@ -42,15 +37,7 @@ in {
           name = cfg.themeName;
           package = cfg.themePackage;
         };
-        iconTheme = {
-          name = base.iconThemeName;
-          package = base.iconThemePackage;
-        };
-        cursorTheme = {
-          name = base.cursorName;
-          package = base.cursorPackage;
-        };
-
+        iconTheme.name = base.iconThemeName;
         gtk3.extraConfig.gtk-application-prefer-dark-theme = true;
         gtk4 = {
           theme = null;

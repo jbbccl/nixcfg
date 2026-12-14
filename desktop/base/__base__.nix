@@ -2,66 +2,69 @@
   config,
   lib,
   pkgs,
+  username,
   ...
 }: let
   cfg = config.desktop.base;
-  mkThemeEnable = name: lib.mkDefault (cfg.theme == name);
+  opt = t: d:
+    lib.mkOption {
+      type = t;
+      default = d;
+    };
 in {
   imports = [
-    ./fonts.nix
     ./gtk.nix
     ./qt.nix
-    ./cursor.nix
   ];
 
   options.desktop.base = {
-    theme = lib.mkOption {
-      type = lib.types.nullOr (lib.types.enum ["manual"]);
-      default = null;
-    };
+    theme = opt (lib.types.nullOr (lib.types.enum ["manual"])) null;
+    fontName = opt lib.types.str "Maple Mono NF CN";
+    fontSize = opt lib.types.int 12;
+    iconThemeName = opt lib.types.str "Papirus-Dark";
+    cursorName = opt lib.types.str "breeze_cursors";
+    cursorSize = opt lib.types.int 12;
+  };
 
-    # ── font ────────────────────────────────────
-    fontName = lib.mkOption {
-      type = lib.types.str;
-      default = "Maple Mono NF CN";
-    };
-    fontSize = lib.mkOption {
-      type = lib.types.int;
-      default = 12;
-    };
-
-    # ── icon ────────────────────────────────────
-    iconThemeName = lib.mkOption {
-      type = lib.types.str;
-      default = "Papirus-Dark";
-    };
-    iconThemePackage = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.catppuccin-papirus-folders.override {
-        flavor = "macchiato";
-        accent = "blue";
+  config = lib.mkMerge [
+    {
+      fonts = {
+        packages = with pkgs; [
+          maple-mono.NF-CN
+          noto-fonts-color-emoji
+          source-han-sans
+          source-han-serif
+        ];
+        fontconfig.defaultFonts = {
+          emoji = ["Noto Color Emoji"];
+          monospace = [cfg.fontName];
+          sansSerif = [cfg.fontName "Source Han Sans SC"];
+          serif = [cfg.fontName "Source Han Serif SC"];
+        };
       };
-    };
+    }
+    (lib.mkIf (cfg.theme != null) {
+      programs.dconf.enable = true;
+      desktop.base.gtk.enable = lib.mkDefault true;
+      desktop.base.qt.enable = lib.mkDefault true;
 
-    # ── cursor ────────────────────────────────────
-    cursorName = lib.mkOption {
-      type = lib.types.str;
-      default = "breeze_cursors";
-    };
-    cursorPackage = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.kdePackages.breeze;
-    };
-    cursorSize = lib.mkOption {
-      type = lib.types.int;
-      default = 12;
-    };
-  };
+      home-manager.users.${username} = {
+        home.packages = [
+          (pkgs.catppuccin-papirus-folders.override {
+            flavor = "macchiato";
+            accent = "blue";
+          })
+        ];
 
-  config = lib.mkIf (cfg.theme != null) {
-    programs.dconf.enable = true;
-    desktop.base.gtk.enable = mkThemeEnable "manual";
-    desktop.base.qt.enable = mkThemeEnable "manual";
-    desktop.base.cursor.enable = mkThemeEnable "manual";
-  };
+        home.pointerCursor = {
+          enable = true;
+          gtk.enable = true;
+          x11.enable = true;
+          name = cfg.cursorName;
+          package = pkgs.kdePackages.breeze;
+          size = cfg.cursorSize;
+        };
+      };
+    })
+  ];
 }

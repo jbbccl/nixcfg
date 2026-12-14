@@ -5,6 +5,8 @@
   ...
 }: let
   cfg = config.apps.services.remote.private.streaming;
+  sunshineTCP = [ 47984 47989 47990 48010 ];
+  sunshineUDP = [ 47998 47999 48000 48002 48010 ];
 in {
   options.apps.services.remote.private.streaming.enable =
     lib.mkEnableOption "串流";
@@ -28,9 +30,16 @@ in {
         # openFirewall = true;
       };
 
-      networking.firewall.interfaces.easytier0 = {
-        allowedTCPPorts = [ 47984 47989 47990 48010 ];
-        allowedUDPPorts = [ 47998 47999 48000 48002 48010 ];
+      networking.firewall = {
+        interfaces.easytier0 = {
+          allowedTCPPorts = sunshineTCP;
+          allowedUDPPorts = sunshineUDP;
+        };
+        # nftables 通配 Wi-Fi 接口（wlp*/wlan*/wlx*），供手机热点串流
+        extraInputRules = ''
+          iifname "wl*" tcp dport { ${lib.concatMapStringsSep ", " toString sunshineTCP} } accept
+          iifname "wl*" udp dport { ${lib.concatMapStringsSep ", " toString sunshineUDP} } accept
+        '';
       };
     })
   ]);

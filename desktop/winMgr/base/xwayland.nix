@@ -12,8 +12,8 @@ in {
   options.desktop.winMgr.base.xwayland = {
     enable = lib.mkEnableOption "XWayland (xwayland-satellite, xsettingsd, Xresources)";
     scale = lib.mkOption {
-      type = lib.types.float;
-      default = 1.0;
+      type = lib.types.number;
+      default = 1;
     };
   };
 
