@@ -11,7 +11,7 @@ start = [ "group:g2", "group:g3", "clock", "wallpaper" ]
     [[bar.default.capsule_group]]
     fill = "surface_container"
     id = "g1"
-    members = [ "network", "bluetooth" ]
+    members = [ "netmgr", "bluetooth" ]
     opacity = 1.0
     padding = 6.0
 
@@ -115,7 +115,7 @@ position_vertical = "bottom_right"
     media = false
 
 [plugins]
-enabled = []
+enabled = [ "local/netmgr" ]
 
 [shell]
 font_family = "Maple Mono NF CN"
@@ -210,8 +210,8 @@ glyph = "disabled-2"
 capsule = true
 max_length = 91
 
-[widget.network]
-show_label = false
+[widget.netmgr]
+type = "local/netmgr:bar"
 
 [widget.taskbar]
 group_by_workspace = true

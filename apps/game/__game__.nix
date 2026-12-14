@@ -8,5 +8,6 @@
     ./misc.nix
     ./linuwowo.nix
     ./gamepad
+    ./steam.nix
   ];
 }

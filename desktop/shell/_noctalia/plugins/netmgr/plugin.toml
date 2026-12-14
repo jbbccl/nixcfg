@@ -1,0 +1,22 @@
+id           = "local/netmgr"
+name         = "NetMgr"
+version      = "1.0.0"
+plugin_api   = 52
+author       = "local"
+license      = "MIT"
+icon         = "network"
+description  = "DevOps multi-NIC, profile, and Wi-Fi manager powered by nmcli."
+dependencies = ["nmcli"]
+
+[[widget]]
+id    = "bar"
+entry = "widget.luau"
+
+[[panel]]
+id                       = "panel"
+entry                    = "panel.luau"
+width                    = 700
+height                   = 540
+placement                = "attached"
+open_near_click          = true
+dismiss_on_outside_click = true
