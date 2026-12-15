@@ -45,6 +45,8 @@ in {
     }
     (lib.mkIf (cfg.theme != null) {
       programs.dconf.enable = true;
+      # greeter 等系统用户看不到 home-manager 用户 profile，需装进系统路径
+      environment.systemPackages = [pkgs.kdePackages.breeze];
       desktop.base.gtk.enable = lib.mkDefault true;
       desktop.base.qt.enable = lib.mkDefault true;
 
