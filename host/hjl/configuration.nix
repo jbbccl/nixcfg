@@ -22,12 +22,9 @@
 
     apps = {
         toolkits = {
-            misc.enable = true;
+            packages.enable = true;
             typst.enable = true;
             vm-managers.enable = true;
-            git.enable = true;
-            neovim.enable = true;
-            yazi.enable = true;
         };
 
         services = {
@@ -54,11 +51,11 @@
         };
         game = {
             wine.enable = false;
-            misc.enable = true;
+            hmcl.enable = true;
             steam.enable = true;
         };
         pentest = {
-            misc.enable = false;
+            packages.enable = false;
             wireshark.enable = false;
             yakit.enable = false;
         };

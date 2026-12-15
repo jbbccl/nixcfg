@@ -6,10 +6,9 @@
   ...
 }: {
   imports = [
-    ./git.nix
-    ./neovim.nix
-    ./yazi/yazi.nix
-    ./misc.nix
+    ./packages.nix
+    ./localsend.nix
+    ./gwenview.nix
     ./typst.nix
     ./vm-managers.nix
     ./disk.nix

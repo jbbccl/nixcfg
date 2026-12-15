@@ -10,9 +10,11 @@
   imports = [
     ./fish/fish.nix
     ./zsh/zsh.nix
+    ./git.nix
   ];
 
   config = lib.mkIf config.modules.shells.enable {
+    modules.shells.git.enable = lib.mkDefault true;
     users.defaultUserShell = pkgs.fish;
     # users.users.${username}.shell = pkgs.fish;
 
@@ -28,8 +30,10 @@
       wget
       curl
       pciutils
-      # vim
       file
+      btop
+      jq
+      openssl
     ];
   };
 }

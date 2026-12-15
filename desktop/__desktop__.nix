@@ -32,9 +32,13 @@
     };
 
     term.kitty.enable = true;
-    fileMgr.thunar.enable = true;
+    fileMgr = {
+      thunar.enable = true;
+      yazi.enable = true;
+    };
 
     editor = {
+      neovim.enable = true;
       vscodium.enable = true;
       zed.enable = true;
     };

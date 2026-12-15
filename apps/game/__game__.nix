@@ -5,7 +5,7 @@
 }: {
   imports = [
     ./wine.nix
-    ./misc.nix
+    ./hmcl.nix
     ./linuwowo.nix
     ./gamepad
     ./steam.nix

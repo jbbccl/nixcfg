@@ -70,7 +70,6 @@
       priority = 0;
     }
   ];
-  systemd.tmpfiles.rules = ["d /swap 0755 root root -"];
   zramSwap = {
     enable = true;
     priority = 10;

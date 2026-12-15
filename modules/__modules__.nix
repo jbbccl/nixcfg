@@ -16,6 +16,7 @@
     shells.enable = true;
     shells.fish.enable = true;
     shells.zsh.enable = true;
+    shells.git.enable = true;
     virtual.nix-ld.enable = true;
     virtual.container.enable = true;
     virtual.waydroid.enable = true;

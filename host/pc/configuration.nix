@@ -30,7 +30,7 @@
     };
   };
   apps.game = {
-    misc.enable = true;
+    hmcl.enable = true;
     linuwowo.enable = true;
     gamepad.enable = true;
     steam.enable = true;

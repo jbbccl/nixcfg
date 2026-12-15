@@ -9,11 +9,10 @@
   config.apps = lib.mkDefault {
     toolkits = {
       disk.enable = true;
-      misc.enable = true;
-      neovim.enable = true;
+      packages.enable = true;
+      localsend.enable = true;
+      gwenview.enable = true;
       typst.enable = true;
-      git.enable = true;
-      yazi.enable = true;
       mpv.enable = true;
     };
 
@@ -32,7 +31,7 @@
     };
 
     pentest = {
-      misc.enable = true;
+      packages.enable = true;
       wireshark.enable = true;
       yakit.enable = true;
       yakit.chromePath = "/run/current-system/sw/bin/brave-origin";

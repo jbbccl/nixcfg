@@ -3,9 +3,9 @@
   lib,
   ...
 }: let
-  cfg = config.apps.toolkits.git;
+  cfg = config.modules.shells.git;
 in {
-  options.apps.toolkits.git.enable = lib.mkEnableOption "git";
+  options.modules.shells.git.enable = lib.mkEnableOption "git";
 
   config = lib.mkIf cfg.enable {
     programs.git = {
