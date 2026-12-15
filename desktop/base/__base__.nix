@@ -23,7 +23,7 @@ in {
     fontSize = opt lib.types.int 12;
     iconThemeName = opt lib.types.str "Papirus-Dark";
     cursorName = opt lib.types.str "breeze_cursors";
-    cursorSize = opt lib.types.int 12;
+    cursorSize = opt lib.types.int 24;
   };
 
   config = lib.mkMerge [

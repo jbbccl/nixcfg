@@ -1,0 +1,120 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>4</gap>
+  </core>
+
+  <theme>
+    <name>catppuccin-macchiato</name>
+    <cornerRadius>8</cornerRadius>
+    <font name="Maple Mono NF CN" size="10"/>
+  </theme>
+
+  <desktops>
+    <names>
+      <name>1</name>
+      <name>2</name>
+      <name>3</name>
+      <name>4</name>
+    </names>
+    <popupTime>400</popupTime>
+  </desktops>
+
+  <focus>
+    <followMouse>yes</followMouse>
+    <raiseOnFocus>no</raiseOnFocus>
+  </focus>
+
+  <libinput>
+    <device category="touchpad">
+      <naturalScroll>yes</naturalScroll>
+      <tap>yes</tap>
+    </device>
+  </libinput>
+
+  <keyboard>
+    <numlock>on</numlock>
+
+    <!-- 应用与 Noctalia（对齐 niri） -->
+    <keybind key="W-t"><action name="Execute" command="kitty"/></keybind>
+    <keybind key="W-b"><action name="Execute" command="brave-origin"/></keybind>
+    <keybind key="W-e"><action name="Execute" command="thunar"/></keybind>
+    <keybind key="W-r"><action name="Execute" command="noctalia msg panel-toggle launcher"/></keybind>
+    <keybind key="W-A-l"><action name="Execute" command="noctalia msg session lock"/></keybind>
+
+    <!-- 音量 / 媒体 / 亮度 -->
+    <keybind key="XF86AudioRaiseVolume"><action name="Execute" command="noctalia msg volume-up"/></keybind>
+    <keybind key="XF86AudioLowerVolume"><action name="Execute" command="noctalia msg volume-down"/></keybind>
+    <keybind key="XF86AudioMute"><action name="Execute" command="noctalia msg volume-mute"/></keybind>
+    <keybind key="XF86AudioMicMute"><action name="Execute" command="noctalia msg mic-mute"/></keybind>
+    <keybind key="XF86AudioPlay"><action name="Execute" command="noctalia msg media toggle"/></keybind>
+    <keybind key="XF86AudioStop"><action name="Execute" command="noctalia msg media stop"/></keybind>
+    <keybind key="XF86AudioPrev"><action name="Execute" command="noctalia msg media previous"/></keybind>
+    <keybind key="XF86AudioNext"><action name="Execute" command="noctalia msg media next"/></keybind>
+    <keybind key="XF86MonBrightnessUp"><action name="Execute" command="noctalia msg brightness-up"/></keybind>
+    <keybind key="XF86MonBrightnessDown"><action name="Execute" command="noctalia msg brightness-down"/></keybind>
+
+    <!-- 窗口控制（对齐 niri） -->
+    <keybind key="W-q"><action name="Close"/></keybind>
+    <keybind key="W-f"><action name="ToggleMaximize"/></keybind>
+    <keybind key="W-S-f"><action name="ToggleFullscreen"/></keybind>
+    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="A-S-Tab"><action name="PreviousWindow"/></keybind>
+    <keybind key="W-Left"><action name="PreviousWindow"/></keybind>
+    <keybind key="W-Right"><action name="NextWindow"/></keybind>
+    <keybind key="W-h"><action name="PreviousWindow"/></keybind>
+    <keybind key="W-l"><action name="NextWindow"/></keybind>
+    <keybind key="W-a"><action name="PreviousWindow"/></keybind>
+    <keybind key="W-d"><action name="NextWindow"/></keybind>
+
+    <!-- 贴边半屏（对应 niri 的 Mod+Ctrl+方向） -->
+    <keybind key="W-C-Left"><action name="SnapToEdge" direction="left"/></keybind>
+    <keybind key="W-C-Right"><action name="SnapToEdge" direction="right"/></keybind>
+    <keybind key="W-C-Up"><action name="SnapToEdge" direction="up"/></keybind>
+    <keybind key="W-C-Down"><action name="SnapToEdge" direction="down"/></keybind>
+    <keybind key="W-C-h"><action name="SnapToEdge" direction="left"/></keybind>
+    <keybind key="W-C-l"><action name="SnapToEdge" direction="right"/></keybind>
+    <keybind key="W-C-k"><action name="SnapToEdge" direction="up"/></keybind>
+    <keybind key="W-C-j"><action name="SnapToEdge" direction="down"/></keybind>
+    <keybind key="W-C-a"><action name="SnapToEdge" direction="left"/></keybind>
+    <keybind key="W-C-d"><action name="SnapToEdge" direction="right"/></keybind>
+
+    <!-- 工作区切换（对齐 niri） -->
+    <keybind key="W-Up"><action name="GoToDesktop" to="left" wrap="no"/></keybind>
+    <keybind key="W-Down"><action name="GoToDesktop" to="right" wrap="no"/></keybind>
+    <keybind key="W-w"><action name="GoToDesktop" to="left" wrap="no"/></keybind>
+    <keybind key="W-s"><action name="GoToDesktop" to="right" wrap="no"/></keybind>
+    <keybind key="W-Page_Up"><action name="GoToDesktop" to="left" wrap="no"/></keybind>
+    <keybind key="W-Page_Down"><action name="GoToDesktop" to="right" wrap="no"/></keybind>
+
+    <keybind key="W-C-w"><action name="SendToDesktop" to="left" wrap="no"/></keybind>
+    <keybind key="W-C-s"><action name="SendToDesktop" to="right" wrap="no"/></keybind>
+    <keybind key="W-C-i"><action name="SendToDesktop" to="left" wrap="no"/></keybind>
+    <keybind key="W-C-u"><action name="SendToDesktop" to="right" wrap="no"/></keybind>
+    <keybind key="W-C-Page_Up"><action name="SendToDesktop" to="left" wrap="no"/></keybind>
+    <keybind key="W-C-Page_Down"><action name="SendToDesktop" to="right" wrap="no"/></keybind>
+
+    <keybind key="W-1"><action name="GoToDesktop" to="1"/></keybind>
+    <keybind key="W-2"><action name="GoToDesktop" to="2"/></keybind>
+    <keybind key="W-3"><action name="GoToDesktop" to="3"/></keybind>
+    <keybind key="W-4"><action name="GoToDesktop" to="4"/></keybind>
+    <keybind key="W-C-1"><action name="SendToDesktop" to="1"/></keybind>
+    <keybind key="W-C-2"><action name="SendToDesktop" to="2"/></keybind>
+    <keybind key="W-C-3"><action name="SendToDesktop" to="3"/></keybind>
+    <keybind key="W-C-4"><action name="SendToDesktop" to="4"/></keybind>
+
+    <!-- 重载 / 退出 -->
+    <keybind key="W-S-r"><action name="Reconfigure"/></keybind>
+    <keybind key="W-S-e"><action name="Exit"/></keybind>
+    <keybind key="C-A-Delete"><action name="Exit"/></keybind>
+  </keyboard>
+
+  <mouse>
+    <default/>
+    <context name="Frame">
+      <mousebind button="W-Left" action="Drag"><action name="Move"/></mousebind>
+      <mousebind button="W-Right" action="Drag"><action name="Resize"/></mousebind>
+    </context>
+  </mouse>
+</labwc_config>

@@ -19,6 +19,7 @@
     winMgr = {
       base.enable = true;
       niri.enable = true;
+      labwc.enable = true;
     };
 
     shell = {
