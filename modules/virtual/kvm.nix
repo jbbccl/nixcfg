@@ -30,6 +30,7 @@ in {
     environment.systemPackages = with pkgs; [
       qemu_kvm
       OVMFFull
+      virtiofsd
     ];
 
     networking.firewall.trustedInterfaces = ["virbr0"];

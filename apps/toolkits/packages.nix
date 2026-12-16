@@ -22,6 +22,7 @@ in {
       xeyes
       bubblewrap
       mariadb.client
+      freerdp
     ];
   };
 }

@@ -64,6 +64,23 @@
         "type": "github"
       }
     },
+    "i915-sriov": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795690376,
+        "narHash": "sha256-5Vq2Lwp6EngTvyIxzft7LJvwe759fzMC0mmhpu5vP3Y=",
+        "type": "tarball",
+        "url": "https://github.com/strongtz/i915-sriov-dkms/archive/refs/tags/2026.11.26.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/strongtz/i915-sriov-dkms/archive/refs/tags/2026.11.26.tar.gz"
+      }
+    },
     "nixpkgs-stable": {
       "locked": {
         "lastModified": 1796961681,
@@ -100,6 +117,7 @@
       "inputs": {
         "deepseek-harness": "deepseek-harness",
         "home-manager": "home-manager",
+        "i915-sriov": "i915-sriov",
         "nixpkgs": [
           "nixpkgs-unstable"
         ],

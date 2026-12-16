@@ -1,4 +1,4 @@
-{username, lib, ...}: {
+{username, lib, inputs, ...}: {
   time.timeZone = "Asia/Shanghai";
   i18n.defaultLocale = "zh_CN.UTF-8";
 
@@ -32,6 +32,8 @@
   # services.logind.settings.Login = {
   #     KillUserProcesses = true;
   # };
+
+  nix.registry.nixpkgs.flake = inputs.nixpkgs;
 
   nix.settings = {
     # 优先级由各缓存自己的 /nix-cache-info 决定(nixos.org=40), 这里只按顺序打破平手;

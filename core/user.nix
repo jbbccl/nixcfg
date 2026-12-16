@@ -21,5 +21,14 @@
       extraGroups = ["wheel" "video" "audio" "render"];
       linger = true;
     };
+
+    security.pam.loginLimits = [
+      {
+        domain = username;
+        type = "-";
+        item = "memlock";
+        value = "unlimited";
+      }
+    ];
   };
 }
