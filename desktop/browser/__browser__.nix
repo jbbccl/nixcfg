@@ -4,7 +4,7 @@
   ...
 }: let
   desktopFile = {
-    brave = "brave-browser.desktop";
+    brave = "brave-origin.desktop";
   };
   selected = desktopFile.${config.desktop.browser.default};
 in {
@@ -20,6 +20,7 @@ in {
   config = {
     xdg.mime.defaultApplications = {
       "text/html" = selected;
+      "application/pdf" = selected;
       "x-scheme-handler/http" = selected;
       "x-scheme-handler/https" = selected;
       "x-scheme-handler/about" = selected;

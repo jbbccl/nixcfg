@@ -10,6 +10,17 @@ in {
   options.apps.toolkits.mpv.enable = lib.mkEnableOption "mpv media player";
 
   config = lib.mkIf cfg.enable {
+    xdg.mime.defaultApplications = lib.genAttrs [
+      "video/mp4"
+      "video/x-matroska"
+      "video/webm"
+      "video/x-msvideo"
+      "video/quicktime"
+      "video/x-flv"
+      "video/mpeg"
+      "video/ogg"
+    ] (_: "mpv.desktop");
+
     home-manager.users.${username}.programs.mpv = {
       enable = true;
       scripts = with pkgs.mpvScripts; [

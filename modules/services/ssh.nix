@@ -3,6 +3,7 @@
   username,
   config,
   lib,
+  pkgs,
   ...
 }: {
   options.modules.services.ssh.enable = lib.mkEnableOption "ssh (github key)";
@@ -15,14 +16,20 @@
       group = "users";
     };
 
-    home-manager.users.${username}.home.file.".ssh/config" = {
-      text = ''
-        Host github.com
-            HostName github.com
-            User git
-            IdentityFile ${config.sops.secrets.github.path}
-            IdentitiesOnly yes
-      '';
+    home-manager.users.${username} = {
+      home.packages = [pkgs.sshs pkgs.sshfs];
+
+      home.file.".ssh/config" = {
+        text = ''
+          Include config.d/*.conf
+
+          Host github.com
+              HostName github.com
+              User git
+              IdentityFile ${config.sops.secrets.github.path}
+              IdentitiesOnly yes
+        '';
+      };
     };
   };
 }

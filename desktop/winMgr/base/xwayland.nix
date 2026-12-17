@@ -18,6 +18,8 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    environment.sessionVariables.XAUTHORITY = "$HOME/.Xauthority";
+
     environment.systemPackages = with pkgs; [
       xauth
       xwayland-satellite
@@ -45,6 +47,25 @@ in {
         "Xft.hinting" = 1;
         "Xft.hintstyle" = "hintslight";
         "Xft.rgba" = "rgb";
+      };
+
+      systemd.user.services.xauth = {
+        Unit = {
+          Description = "Ensure Xauthority cookie exists for XWayland";
+          ConditionEnvironment = "DISPLAY";
+          PartOf = ["graphical-session.target"];
+          After = ["graphical-session.target"];
+        };
+        Service = {
+          Type = "oneshot";
+          Environment = ["XAUTHORITY=%h/.Xauthority"];
+          ExecStart = "${pkgs.writeShellScript "xauth-init" ''
+            umask 077
+            touch "$XAUTHORITY"
+            ${pkgs.xauth}/bin/xauth -f "$XAUTHORITY" add "$DISPLAY" . "$(${pkgs.util-linux}/bin/mcookie)"
+          ''}";
+        };
+        Install.WantedBy = ["graphical-session.target"];
       };
 
       systemd.user.services.xrdb = {

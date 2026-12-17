@@ -44,5 +44,12 @@
       };
     };
   };
+
+    apps.game = {
+    hmcl.enable = true;
+    # linuwowo.enable = true;
+    # gamepad.enable = true;
+    # steam.enable = true;
+  };
   
 }
