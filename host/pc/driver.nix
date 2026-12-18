@@ -3,6 +3,8 @@
   pkgs,
   ...
 }: {
+  boot.initrd.kernelModules = ["amdgpu"];
+
   hardware.enableRedistributableFirmware = true;
   hardware.graphics = {
     enable = true;

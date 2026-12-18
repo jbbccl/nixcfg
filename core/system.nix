@@ -24,6 +24,12 @@
   };
 
   services.earlyoom.enable = true;
+  systemd.oomd.enable = false; # 已启用 earlyoom，避免双 OOM 守护进程重复且常驻预留 64M
+
+  services.journald.settings.Journal = {
+    SystemMaxUse = "500M";
+    MaxRetentionSec = "14day";
+  };
 
   # 大构建时让出 CPU/IO, 保持桌面响应
   nix.daemonCPUSchedPolicy = "batch";

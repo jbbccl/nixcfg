@@ -41,6 +41,11 @@ in {
         };
       };
 
+      systemd.user.services.xsettingsd.Unit = {
+        ConditionEnvironment = "DISPLAY";
+        After = lib.mkForce ["graphical-session.target"];
+      };
+
       xresources.properties = {
         "Xft.dpi" = dpi;
         "Xft.antialias" = 1;

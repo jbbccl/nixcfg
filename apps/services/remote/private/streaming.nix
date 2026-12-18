@@ -29,6 +29,7 @@ in {
         autoStart = false;
         # openFirewall = true;
       };
+      services.avahi.nssmdns4 = lib.mkDefault true;
 
       networking.firewall = {
         interfaces.easytier0 = {
