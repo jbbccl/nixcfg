@@ -2,6 +2,7 @@
 # pyright: reportMissingImports=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 import json
 import os
+import selectors
 import signal
 import sys
 import time
@@ -77,12 +78,18 @@ def load_keymap(path):
     return keymap
 
 
-def run_device(device_path, keymap):
-    dev = InputDevice(device_path)
+def run_devices(device_paths, keymap):
+    selector = selectors.DefaultSelector()
+    devices = []
     ui = None
-    pressed = set()
+    pressed = {}
     try:
-        dev.grab()
+        for path in device_paths:
+            dev = InputDevice(path)
+            devices.append(dev)
+            dev.grab()
+            selector.register(dev, selectors.EVENT_READ, data=dev)
+
         ui = UInput(
             CAPABILITIES,
             name="Microsoft X-Box 360 pad",
@@ -91,57 +98,68 @@ def run_device(device_path, keymap):
             version=0x0110,
             bustype=ecodes.BUS_USB,
         )
-        for event in dev.read_loop():
-            if event.type != ecodes.EV_KEY or event.value == 2:
-                continue
-            control = keymap.get(event.code)
-            if control is None:
-                continue
-            if event.value == 1:
-                pressed.add(control)
-            else:
-                pressed.discard(control)
 
-            if control in BUTTONS:
-                ui.write(ecodes.EV_KEY, BUTTONS[control], 1 if control in pressed else 0)
-            elif control in TRIGGERS:
-                ui.write(ecodes.EV_ABS, TRIGGERS[control], 255 if control in pressed else 0)
-            elif control in CONTROL_TO_AXIS:
-                axis_code, neg, pos, neg_val, pos_val = AXIS_PAIRS[CONTROL_TO_AXIS[control]]
-                val = 0
-                if neg in pressed and pos not in pressed:
-                    val = neg_val
-                elif pos in pressed and neg not in pressed:
-                    val = pos_val
-                ui.write(ecodes.EV_ABS, axis_code, val)
-            ui.syn()
+        while True:
+            for key, _ in selector.select():
+                dev = key.data
+                for event in dev.read():
+                    if event.type != ecodes.EV_KEY or event.value == 2:
+                        continue
+                    control = keymap.get(event.code)
+                    if control is None:
+                        continue
+                    token = (dev.fd, event.code)
+                    holders = pressed.setdefault(control, set())
+                    if event.value == 1:
+                        holders.add(token)
+                    else:
+                        holders.discard(token)
+                    is_down = bool(holders)
+
+                    if control in BUTTONS:
+                        ui.write(ecodes.EV_KEY, BUTTONS[control], 1 if is_down else 0)
+                    elif control in TRIGGERS:
+                        ui.write(ecodes.EV_ABS, TRIGGERS[control], 255 if is_down else 0)
+                    elif control in CONTROL_TO_AXIS:
+                        axis_code, neg, pos, neg_val, pos_val = AXIS_PAIRS[CONTROL_TO_AXIS[control]]
+                        neg_down = bool(pressed.get(neg))
+                        pos_down = bool(pressed.get(pos))
+                        val = 0
+                        if neg_down and not pos_down:
+                            val = neg_val
+                        elif pos_down and not neg_down:
+                            val = pos_val
+                        ui.write(ecodes.EV_ABS, axis_code, val)
+                    ui.syn()
     finally:
+        selector.close()
         if ui is not None:
             ui.close()
-        try:
-            dev.ungrab()
-        except OSError:
-            pass
-        dev.close()
+        for dev in devices:
+            try:
+                dev.ungrab()
+            except OSError:
+                pass
+            dev.close()
 
 
 def main():
-    if len(sys.argv) != 3:
-        print(f"Usage: {sys.argv[0]} <device_path> <keymap_json>", file=sys.stderr)
+    if len(sys.argv) < 3:
+        print(f"Usage: {sys.argv[0]} <keymap_json> <device_path> [device_path...]", file=sys.stderr)
         sys.exit(1)
 
     signal.signal(signal.SIGTERM, handle_signal)
     signal.signal(signal.SIGINT, handle_signal)
 
-    device_path = sys.argv[1]
-    keymap = load_keymap(sys.argv[2])
+    keymap = load_keymap(sys.argv[1])
+    device_paths = sys.argv[2:]
 
     while True:
-        if not os.path.exists(device_path):
+        if not all(os.path.exists(p) for p in device_paths):
             time.sleep(1)
             continue
         try:
-            run_device(device_path, keymap)
+            run_devices(device_paths, keymap)
         except OSError:
             time.sleep(1)
 

@@ -40,9 +40,12 @@ in {
     enable = lib.mkEnableOption "Virtual Xbox 360 gamepad mapped from a dedicated keyboard";
 
     device = lib.mkOption {
-      type = lib.types.str;
-      default = "/dev/input/by-id/usb-2a7a_USB_Keyboard-event-kbd";
-      description = "Stable evdev path (/dev/input/by-id/... or /dev/input/by-path/...) of the keyboard to grab.";
+      type = lib.types.coercedTo lib.types.str lib.singleton (lib.types.nonEmptyListOf lib.types.str);
+      default = [
+        "/dev/input/by-id/usb-SEMICO_USB_Keyboard-event-kbd"
+        "/dev/input/by-id/usb-SEMICO_USB_Keyboard-if01-event-kbd"
+      ];
+      description = "Stable evdev path(s) (/dev/input/by-id/... or /dev/input/by-path/...) of the keyboard to grab.";
     };
 
     autoStart = lib.mkOption {
@@ -92,7 +95,7 @@ in {
       wantedBy = lib.optionals cfg.autoStart ["multi-user.target"];
       after = ["systemd-udevd.service"];
       serviceConfig = {
-        ExecStart = "${python}/bin/python3 ${./gamepad.py} ${lib.escapeShellArg cfg.device} ${keymapFile}";
+        ExecStart = "${python}/bin/python3 ${./gamepad.py} ${keymapFile} ${lib.escapeShellArgs cfg.device}";
         Restart = "on-failure";
         RestartSec = 2;
       };
