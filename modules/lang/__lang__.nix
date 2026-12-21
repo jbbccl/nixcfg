@@ -13,14 +13,14 @@
 
   options.modules = {
     lang.list = lib.mkOption {
-      type = lib.types.nullOr (lib.types.listOf (lib.types.enum [
+      type = lib.types.listOf (lib.types.enum [
         "c-cpp"
         "go"
         "java"
         "javascript"
         "python"
         "rust"
-      ]));
+      ]);
       default = [];
       description = "programming languages toolchains";
     };

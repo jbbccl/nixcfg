@@ -55,7 +55,7 @@ in {
     systemd.services.${health} = {
       script = ''
         ${lib.getExe pkgs.curl} -sf --max-time 5 http://${metricsAddr}/ready && exit 0
-        ${config.systemd.package}/bin/systemctl --no-block try-restart ${unit}
+        ${config.systemd.package}/bin/systemctl --no-block restart ${unit}
       '';
       serviceConfig.Type = "oneshot";
     };

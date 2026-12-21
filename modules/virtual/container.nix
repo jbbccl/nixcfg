@@ -26,7 +26,6 @@ in {
     users.users.${username}.extraGroups = ["podman"];
 
     environment.systemPackages = with pkgs; [
-      podman
       distrobox
       podman-compose
     ];

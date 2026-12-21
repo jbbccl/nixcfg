@@ -54,10 +54,9 @@ in {
       };
     };
 
-    xdg.mime.defaultApplications."x-scheme-handler/terminal" = "kitty";
+    xdg.mime.defaultApplications."x-scheme-handler/terminal" = "kitty.desktop";
     environment.sessionVariables = {
       TERMINAL = "kitty";
-      TERM = "xterm-kitty";
     };
   };
 }

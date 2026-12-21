@@ -9,8 +9,6 @@ in {
   options.desktop.editor.neovim.enable = lib.mkEnableOption "Neovim CLI editor";
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [pkgs.wl-clipboard];
-
     programs.neovim = {
       enable = true;
       viAlias = true;

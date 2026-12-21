@@ -12,7 +12,8 @@ opy() {
   export FTP_PROXY="$http_proxy"
   export ALL_PROXY="socks5://${pxy_host}:${pxy_port}"
   export all_proxy="$ALL_PROXY"
-  export no_proxy=localhost,127.0.0.0/8,*.local,10.0.0.0/8
+  export no_proxy=localhost,127.0.0.0/8,::1,*.local,10.0.0.0/8
+  export NO_PROXY="$no_proxy"
 }
 
 ypy() {
@@ -28,7 +29,7 @@ ypy() {
 }
 
 upy() {
-  unset http_proxy HTTP_PROXY https_proxy HTTPS_PROXY ftp_proxy FTP_PROXY ALL_PROXY all_proxy no_proxy
+  unset http_proxy HTTP_PROXY https_proxy HTTPS_PROXY ftp_proxy FTP_PROXY ALL_PROXY all_proxy no_proxy NO_PROXY
 }
 
 pys() {

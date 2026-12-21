@@ -10,6 +10,7 @@
 in {
   options.desktop.browser.default = lib.mkOption {
     type = lib.types.enum ["brave"];
+    default = "brave";
     description = "默认浏览器 (决定 mime handler, 需确保对应 browser.enable 已开)";
   };
 
@@ -17,7 +18,7 @@ in {
     ./brave.nix
   ];
 
-  config = {
+  config = lib.mkIf (config.desktop.browser.${config.desktop.browser.default}.enable or false) {
     xdg.mime.defaultApplications = {
       "text/html" = selected;
       "application/pdf" = selected;

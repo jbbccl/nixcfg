@@ -20,8 +20,6 @@ in {
         libXScrnSaver
         vulkan-loader
 
-        gsettings-desktop-schemas
-        
         stdenv.cc.cc
         zlib
         zstd

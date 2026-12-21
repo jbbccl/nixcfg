@@ -6,7 +6,7 @@ Follow the architecture in README.md. Prefer the smallest correct change.
 # Critical constraints
 
 Never upgrade locked inputs.
-flake.nix intentionally pins nixpkgs-unstable (to avoid a 7.3.4-zen kernel early-probe panic on B550) and droidloom to specific commits.
+flake.nix intentionally pins nixpkgs-unstable (to avoid a 7.3.4-zen kernel early-probe panic on B550), deepseek-harness, and i915-sriov to specific revisions.
 Do not change pinned revisions and do not run `nix flake update` unless the user explicitly asks.
 
 Never auto-discover modules.
@@ -50,15 +50,14 @@ nixcfg/
 └── secrets/
 ```
 
-flake.nix is the root. It wires sharedModules (home-manager, nixvim, sops-nix, hermes-agent, mango, stylix) and provides pkgs.stable through an overlay (nixos-26.05, allowUnfree enabled).
-When an unstable package fails to build, prefer pkgs.stable.<pkg>.
+flake.nix is the root. It wires sharedModules (home-manager, sops-nix) and exposes inputs.nixpkgs-stable (nixos-26.05) as a fallback when an unstable package fails to build.
 
 host/common.nix aggregates the top-level entries for core, modules, desktop, apps, and secrets.
 
 There are four targets, all x86_64-linux:
 
-- lap: main laptop, host/lap/configuration.nix
-- pc: desktop, host/pc/configuration.nix; enables monitoring, sunshine, EasyTier relay, multi-output niri.outputs; disables upower
+- lap: main laptop, host/lap/configuration.nix; loads i915-sriov module, enables k3s/kind and safeeyes
+- pc: desktop, host/pc/configuration.nix; enables sunshine, EasyTier relay, linuwowo/gamepad/steam; disables upower
 - hjl: separate-user host, host/hjl/configuration.nix; username = "hjl" and secrets/hjl
 - install-iso: offline installer image, host/install-iso/configuration.nix; does not import host/common.nix; intentionally sets home-manager.startAsUserService = false so environment.d is ready
 

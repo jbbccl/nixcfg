@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  username,
   ...
 }: let
   cfg = config.modules.shells.git;
@@ -10,13 +11,16 @@ in {
   config = lib.mkIf cfg.enable {
     programs.git = {
       enable = true;
-      config = {
-        user = {
-          name = "jbbccl";
-          email = "184189677+jbbccl@users.noreply.github.com";
+      config =
+        {
+          init.defaultBranch = "main";
+        }
+        // lib.optionalAttrs (username == "e") {
+          user = {
+            name = "jbbccl";
+            email = "184189677+jbbccl@users.noreply.github.com";
+          };
         };
-        init.defaultBranch = "main";
-      };
     };
   };
 }

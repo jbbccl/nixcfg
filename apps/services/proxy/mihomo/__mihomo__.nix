@@ -17,7 +17,7 @@ in {
     sops.templates."mihomo-config.yaml" = {
       owner = "root";
       group = "root";
-      mode = "640";
+      mode = "0400";
       content = airports.substitute template;
     };
 

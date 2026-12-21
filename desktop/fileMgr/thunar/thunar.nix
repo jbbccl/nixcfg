@@ -21,12 +21,10 @@ in {
     xdg.mime.defaultApplications."inode/directory" = "thunar.desktop";
 
     home-manager.users.${username} = {
-    	xdg.configFile."Thunar/uca.xml" = {
-    		force = true;
-    		recursive = true;
-    		source = ./uca.xml;
-    	};
-
+      xdg.configFile."Thunar/uca.xml" = {
+        force = true;
+        source = ./uca.xml;
+      };
     };
   };
 }

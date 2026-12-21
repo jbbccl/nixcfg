@@ -9,10 +9,12 @@
 
   apiEnv = pkgs.writeShellScriptBin "apienv" ''
     set -euo pipefail
-    set -a
-    # shellcheck disable=SC1091
-    source ${config.sops.secrets.api-key-env.path}
-    set +a
+    if [ -r ${config.sops.secrets.api-key-env.path} ]; then
+      set -a
+      # shellcheck disable=SC1091
+      source ${config.sops.secrets.api-key-env.path}
+      set +a
+    fi
     shell="''${SHELL:-${pkgs.fish}/bin/fish}"
     case "''${1:-}" in
       fish|zsh|bash)

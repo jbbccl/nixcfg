@@ -51,6 +51,7 @@
         "noatime"
         "subvol=@VM"
         "discard=async"
+        "nofail"
       ];
     };
     "/home/VMS" = {
@@ -59,6 +60,7 @@
       options = [
         "noatime"
         "discard"
+        "nofail"
       ];
     };
   };

@@ -28,8 +28,11 @@ in {
     home-manager.users.${username} = {lib, ...}: {
       home.activation.wineWayland = lib.hm.dag.entryAfter ["writeBoundary"] ''
         export WINEPREFIX="$HOME/.wine"
-        [ -d "$WINEPREFIX" ] || run ${cfg.package}/bin/wineboot --init || true
-        run ${cfg.package}/bin/wine reg add 'HKCU\Software\Wine\Drivers' /v Graphics /d "wayland,x11" /f || true
+        if ! ${pkgs.gnugrep}/bin/grep -q '"Graphics"="wayland,x11"' "$WINEPREFIX/user.reg" 2>/dev/null; then
+          [ -s "$WINEPREFIX/user.reg" ] || run ${cfg.package}/bin/wineboot --init || true
+          run ${cfg.package}/bin/wine reg add 'HKCU\Software\Wine\Drivers' /v Graphics /d "wayland,x11" /f || true
+          run ${cfg.package}/bin/wineserver -w || true
+        fi
       '';
     };
   };

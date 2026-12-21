@@ -7,40 +7,37 @@
 }: let
   cfg = config.apps.services.ai.antigravity;
 
-  agyFhs = pkgs.buildFHSEnv {
-    name = "agy";
-    inherit (pkgs.antigravity-cli) meta;
-    targetPkgs = p:
-      with p; [
-        antigravity-cli
-        bashInteractive
-        coreutils
-        findutils
-        gnugrep
-        gnused
-        gawk
-        diffutils
-        which
-        git
-        ripgrep
-        fd
-        jq
-        curl
-        procps
-        util-linux
-        gnutar
-        gzip
-        xz
-        python3
-        config.nix.package
-      ];
-    # buildFHSEnv replaces /etc with tmpfs; expose /etc/nixos for editing NixOS configs
-    extraBwrapArgs = ["--bind-try /etc/nixos /etc/nixos"];
-    # sbox only mounts FHS dirs, breaking ld-linux and /nix/store symlinks unless /nix/store is added
-    runScript = pkgs.writeShellScript "agy-fhs-run" ''
+  # sbox mounts /nix/store (via --add-dir) but not /run/current-system or /etc/profiles,
+  # so resolve NixOS profile symlinks in PATH/NIX_LD/SHELL to real store paths before launch.
+  agyWrapped =
+    (pkgs.writeShellScriptBin "agy" ''
+      readlink_bin="${pkgs.coreutils}/bin/readlink"
+
+      resolve_list() {
+        local out="" p real_p
+        local IFS=:
+        for p in $1; do
+          case "$p" in
+            /run/current-system/*|/etc/profiles/*|/nix/var/nix/profiles/*)
+              real_p=$("$readlink_bin" -f "$p" 2>/dev/null || true)
+              [ -n "$real_p" ] && p="$real_p"
+              ;;
+          esac
+          out="''${out:+$out:}$p"
+        done
+        printf '%s' "$out"
+      }
+
+      export PATH="$(resolve_list "''${PATH:-}")"
+      [ -n "''${NIX_LD:-}" ] && export NIX_LD="$("$readlink_bin" -f "$NIX_LD" 2>/dev/null || printf '%s' "$NIX_LD")"
+      [ -n "''${NIX_LD_LIBRARY_PATH:-}" ] && export NIX_LD_LIBRARY_PATH="$(resolve_list "$NIX_LD_LIBRARY_PATH")"
+      [ -n "''${SHELL:-}" ] && export SHELL="$("$readlink_bin" -f "$SHELL" 2>/dev/null || printf '%s' "$SHELL")"
+
       exec ${pkgs.antigravity-cli}/bin/agy --add-dir /nix/store "$@"
-    '';
-  };
+    '')
+    // {
+      inherit (pkgs.antigravity-cli) meta version;
+    };
 in {
   options.apps.services.ai.antigravity.enable = lib.mkEnableOption "Antigravity IDE and CLI";
 
@@ -48,7 +45,7 @@ in {
     security.allowUserNamespaces = true;
     home-manager.users.${username}.home.packages = [
       # pkgs.antigravity-ide
-      agyFhs
+      agyWrapped
     ];
   };
 }

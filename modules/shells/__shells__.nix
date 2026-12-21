@@ -15,8 +15,6 @@
 
   config = lib.mkIf config.modules.shells.enable {
     modules.shells.git.enable = lib.mkDefault true;
-    users.defaultUserShell = pkgs.fish;
-    # users.users.${username}.shell = pkgs.fish;
 
     home-manager.users.${username}.home.sessionPath = ["/home/${username}/.local/bin"];
 

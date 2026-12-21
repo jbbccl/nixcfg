@@ -8,6 +8,8 @@
   options.modules.shells.fish.enable = lib.mkEnableOption "fish shell";
 
   config = lib.mkIf config.modules.shells.fish.enable {
+    users.defaultUserShell = pkgs.fish;
+
     programs.fish = {
       enable = true;
       shellInit = ''

@@ -9,6 +9,8 @@ function opy
   set -gx FTP_PROXY $http_proxy
   set -gx ALL_PROXY "socks5://$hostIP:$port"
   set -gx all_proxy $ALL_PROXY
+  set -gx no_proxy localhost,127.0.0.0/8,::1,*.local,10.0.0.0/8
+  set -gx NO_PROXY $no_proxy
 end
 
 function ypy
@@ -26,7 +28,7 @@ function ypy
 end
 
 function upy
-  set -e http_proxy HTTP_PROXY https_proxy HTTPS_PROXY ftp_proxy FTP_PROXY ALL_PROXY all_proxy no_proxy
+  set -e http_proxy HTTP_PROXY https_proxy HTTPS_PROXY ftp_proxy FTP_PROXY ALL_PROXY all_proxy no_proxy NO_PROXY
 end
 
 function __setGit

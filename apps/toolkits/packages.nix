@@ -13,7 +13,7 @@ in {
     home-manager.users.${username}.home.packages = with pkgs; [
       imhex
       obsidian
-      libreoffice-fresh
+      libreoffice
       # 不要浏览器源, 省掉 cef (0.4G)
       (obs-studio.override {browserSupport = false;})
       gearlever

@@ -1,6 +1,9 @@
 if status is-interactive
 	set fish_greeting
-	fish_config theme choose "Catppuccin Mocha"
+	if not set -qU __fish_catppuccin_initialized
+		fish_config theme choose "Catppuccin Macchiato"
+		set -U __fish_catppuccin_initialized 1
+	end
 	alias sd=sudo
 	alias nv=nvim
 	alias docker=podman
@@ -8,7 +11,7 @@ if status is-interactive
 	alias db=distrobox
 	alias hh="hermes --tui"
 	alias ns="sudo nixos-rebuild switch --flake"
-	alias nb="sudo nixos-rebuild switch --flake"
+	alias nb="sudo nixos-rebuild boot --flake"
 end
 
 function gc --description "Clean old Nix generations and report extra GC roots"

@@ -25,7 +25,6 @@
   home-manager.startAsUserService = false;
 
   core.user.username = "nixos";
-  users.users.${username}.initialPassword = lib.mkForce "pass";
 
   modules.shells.enable = true;
   modules.shells.fish.enable = true;
