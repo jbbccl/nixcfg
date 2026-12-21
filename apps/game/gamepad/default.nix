@@ -2,11 +2,15 @@
   config,
   lib,
   pkgs,
+  username,
   ...
 }: let
   cfg = config.apps.game.gamepad;
   python = pkgs.python3.withPackages (ps: [ps.evdev]);
-  keymapFile = pkgs.writeText "kbd-gamepad-keymap.json" (builtins.toJSON cfg.keymap);
+  configFile = pkgs.writeText "kbd-gamepad-config.json" (builtins.toJSON {
+    keymap = cfg.keymap;
+    toggle_key = cfg.toggleKey;
+  });
 
   gamepadControls = [
     "ls_up"
@@ -50,8 +54,14 @@ in {
 
     autoStart = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = "Start kbd-gamepad automatically at boot.";
+    };
+
+    toggleKey = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "KEY_RIGHTCTRL";
+      description = "Linux KEY_* name to toggle between gamepad and keyboard mode (null to disable).";
     };
 
     keymap = lib.mkOption {
@@ -90,12 +100,24 @@ in {
   config = lib.mkIf cfg.enable {
     hardware.uinput.enable = true;
 
+    security.polkit.enable = true;
+    security.polkit.extraConfig = ''
+      polkit.addRule(function(action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            action.lookup("unit") == "kbd-gamepad.service" &&
+            (action.lookup("verb") == "start" || action.lookup("verb") == "stop" || action.lookup("verb") == "restart") &&
+            subject.user == "${username}") {
+          return polkit.Result.YES;
+        }
+      });
+    '';
+
     systemd.services.kbd-gamepad = {
       description = "Virtual Xbox 360 gamepad from dedicated keyboard";
       wantedBy = lib.optionals cfg.autoStart ["multi-user.target"];
       after = ["systemd-udevd.service"];
       serviceConfig = {
-        ExecStart = "${python}/bin/python3 ${./gamepad.py} ${keymapFile} ${lib.escapeShellArgs cfg.device}";
+        ExecStart = "${python}/bin/python3 ${./gamepad.py} ${configFile} ${lib.escapeShellArgs cfg.device}";
         Restart = "on-failure";
         RestartSec = 2;
       };

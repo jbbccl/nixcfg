@@ -76,6 +76,18 @@ in {
     boot.kernelParams = ["clearcpuid=umip"];
     boot.extraModulePackages = [emulationPkg];
 
+    security.polkit.enable = true;
+    security.polkit.extraConfig = ''
+      polkit.addRule(function(action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            action.lookup("unit") == "cpuid-fault-emulation.service" &&
+            (action.lookup("verb") == "start" || action.lookup("verb") == "stop" || action.lookup("verb") == "restart") &&
+            subject.user == "${username}") {
+          return polkit.Result.YES;
+        }
+      });
+    '';
+
     # 按需启停，避免抢占 KVM
     systemd.services.cpuid-fault-emulation = {
       description = "CPUID Fault Emulation";

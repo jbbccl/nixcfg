@@ -66,23 +66,51 @@ def handle_signal(_signum, _frame):
     raise SystemExit(0)
 
 
-def load_keymap(path):
+def resolve_key(key_name):
+    code = getattr(ecodes, key_name, None)
+    if code is None:
+        raise ValueError(f"Unknown key name: {key_name}")
+    return code
+
+
+def load_config(path):
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
-    keymap = {}
-    for key_name, control in raw.items():
-        code = getattr(ecodes, key_name, None)
-        if code is None:
-            raise ValueError(f"Unknown key name: {key_name}")
-        keymap[code] = control
-    return keymap
+    if "keymap" in raw:
+        raw_keymap = raw["keymap"]
+        toggle_name = raw.get("toggle_key")
+    else:
+        raw_keymap = raw
+        toggle_name = None
+    keymap = {resolve_key(k): v for k, v in raw_keymap.items()}
+    toggle_code = resolve_key(toggle_name) if toggle_name else None
+    return keymap, toggle_code
 
 
-def run_devices(device_paths, keymap):
+def release_all(ui, pressed):
+    if not pressed:
+        return
+    for control, holders in pressed.items():
+        if not holders:
+            continue
+        if control in BUTTONS:
+            ui.write(ecodes.EV_KEY, BUTTONS[control], 0)
+        elif control in TRIGGERS:
+            ui.write(ecodes.EV_ABS, TRIGGERS[control], 0)
+        elif control in CONTROL_TO_AXIS:
+            axis_code = AXIS_PAIRS[CONTROL_TO_AXIS[control]][0]
+            ui.write(ecodes.EV_ABS, axis_code, 0)
+    pressed.clear()
+    ui.syn()
+
+
+def run_devices(device_paths, keymap, toggle_code):
     selector = selectors.DefaultSelector()
     devices = []
     ui = None
     pressed = {}
+    gamepad_mode = True
+    toggle_armed = False
     try:
         for path in device_paths:
             dev = InputDevice(path)
@@ -105,6 +133,27 @@ def run_devices(device_paths, keymap):
                 for event in dev.read():
                     if event.type != ecodes.EV_KEY or event.value == 2:
                         continue
+                    if toggle_code is not None and event.code == toggle_code:
+                        if event.value == 1:
+                            toggle_armed = True
+                        elif event.value == 0 and toggle_armed:
+                            toggle_armed = False
+                            gamepad_mode = not gamepad_mode
+                            if gamepad_mode:
+                                for d in devices:
+                                    d.grab()
+                                print("Mode: gamepad", flush=True)
+                            else:
+                                release_all(ui, pressed)
+                                for d in devices:
+                                    d.ungrab()
+                                print("Mode: keyboard", flush=True)
+                        continue
+                    if event.value == 1:
+                        toggle_armed = False
+                    if not gamepad_mode:
+                        continue
+
                     control = keymap.get(event.code)
                     if control is None:
                         continue
@@ -145,13 +194,13 @@ def run_devices(device_paths, keymap):
 
 def main():
     if len(sys.argv) < 3:
-        print(f"Usage: {sys.argv[0]} <keymap_json> <device_path> [device_path...]", file=sys.stderr)
+        print(f"Usage: {sys.argv[0]} <config_json> <device_path> [device_path...]", file=sys.stderr)
         sys.exit(1)
 
     signal.signal(signal.SIGTERM, handle_signal)
     signal.signal(signal.SIGINT, handle_signal)
 
-    keymap = load_keymap(sys.argv[1])
+    keymap, toggle_code = load_config(sys.argv[1])
     device_paths = sys.argv[2:]
 
     while True:
@@ -159,7 +208,7 @@ def main():
             time.sleep(1)
             continue
         try:
-            run_devices(device_paths, keymap)
+            run_devices(device_paths, keymap, toggle_code)
         except OSError:
             time.sleep(1)
 
