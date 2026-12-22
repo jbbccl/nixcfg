@@ -1,6 +1,4 @@
 {lib, ...}: {
-  imports = [./base.nix];
-
   modules.services.audio = {
     enable = lib.mkDefault true;
     bluetooth = lib.mkDefault true;
@@ -20,9 +18,9 @@
     };
     term.kitty.enable = lib.mkDefault true;
     fileMgr.thunar.enable = lib.mkDefault true;
-    editor = {
-      # vscodium.enable = lib.mkDefault true;
-      zed.enable = lib.mkDefault true;
+    desktop.editor = {
+      vscodium.enable = true;
+      zed.enable = true;
     };
     browser = {
       default = lib.mkDefault "brave";

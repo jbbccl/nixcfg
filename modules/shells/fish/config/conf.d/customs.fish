@@ -1,9 +1,6 @@
 if status is-interactive
 	set fish_greeting
-	if not set -qU __fish_catppuccin_initialized
-		fish_config theme choose "Catppuccin Macchiato"
-		set -U __fish_catppuccin_initialized 1
-	end
+	fish_config theme choose --color-theme=dark "Catppuccin Macchiato"
 	alias sd=sudo
 	alias nv=nvim
 	alias docker=podman

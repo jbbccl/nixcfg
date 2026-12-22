@@ -14,7 +14,7 @@
   imports = [
     "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-base.nix"
     ../common.nix
-    ../../profiles/desktop.nix
+    ../desktop.nix
   ];
 
   # 有意为之: hm 在开机激活阶段执行, 确保 systemd --user 读取 environment.d 前文件已就绪

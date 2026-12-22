@@ -1,6 +1,4 @@
 {lib, ...}: {
-  imports = [./desktop.nix];
-
   modules = {
     services.kmscon.enable = lib.mkDefault true;
     virtual = {
@@ -19,6 +17,5 @@
       typst.enable = lib.mkDefault true;
     };
     services.proxy.mihomo.enable = lib.mkDefault true;
-    game.wine.enable = lib.mkDefault true;
   };
 }

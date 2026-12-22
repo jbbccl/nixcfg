@@ -8,7 +8,8 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
-    ../../profiles/daily.nix
+    ../desktop.nix
+    ../daily.nix
   ];
 
   services.logind.settings.Login = {
@@ -30,8 +31,6 @@
       kvm.enable = true;
     };
   };
-
-  desktop.editor.vscodium.enable = true;
 
   apps = {
     toolkits.vm-managers.enable = true;
@@ -59,7 +58,6 @@
     };
 
     game = {
-      wine.enable = false;
       hmcl.enable = true;
       steam.enable = true;
     };
