@@ -35,9 +35,10 @@ in {
     ./pi/pi.nix
     ./dsh/dsh.nix
     ./antigravity/antigravity.nix
+    ./codex/codex.nix
   ];
 
-  config = lib.mkIf (cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable) {
+  config = lib.mkIf (cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable || cfg.codex.enable) {
     sops.secrets.api-key-env = {
       sopsFile = config.secrets.path + "/api_keys.yaml";
       owner = "${username}";

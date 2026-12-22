@@ -39,6 +39,14 @@
     };
   };
 
+  desktop = {
+    # winMgr.niri.mouseAccelSpeed = -0.2;
+    editor = {
+      vscodium.enable = true;
+      zed.enable = true;
+    };
+  };
+
   apps = {
     toolkits = {
       safeeyes.enable = true;
@@ -47,24 +55,37 @@
 
     services = {
       ai = {
-        pi.enable = true;
-        # dsh.enable = true;
         antigravity.enable = true;
+        codex.enable = true;
+        dsh.enable = true;
+        # opencode.enable = true;
+        # pi.enable = true;
       };
       k8s = {
         k3s.enable = true;
         kind.enable = true;
       };
-      remote.private = {
-        vnc.enable = true;
-        streaming = {
-          enable = true;
-          moonlight = true;
-        };
-        easytier = {
-          enable = true;
-          ipv4 = "10.144.144.2/24";
-          peers = ["wss://app.bigdogbarks.top"];
+      remote = {
+        # cloudflared = {
+        #   enable = true;
+        #   ingress = {};
+        # };
+        private = {
+          vnc = {
+            enable = true;
+            # auto = true;
+          };
+          streaming = {
+            enable = true;
+            moonlight = true;
+            # sunshine = true;
+          };
+          easytier = {
+            enable = true;
+            ipv4 = "10.144.144.2/24";
+            peers = ["wss://app.bigdogbarks.top"];
+            # relayDomain = "app.bigdogbarks.top";
+          };
         };
       };
     };
@@ -81,9 +102,9 @@
     game = {
       wine.enable = true;
       hmcl.enable = true;
+      # steam.enable = true;
       # linuwowo.enable = true;
       # gamepad.enable = true;
-      # steam.enable = true;
     };
   };
 }

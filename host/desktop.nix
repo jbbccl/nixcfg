@@ -19,8 +19,8 @@
     term.kitty.enable = lib.mkDefault true;
     fileMgr.thunar.enable = lib.mkDefault true;
     editor = {
-      vscodium.enable = true;
-      zed.enable = true;
+      vscodium.enable = lib.mkDefault true;
+      zed.enable = lib.mkDefault true;
     };
     browser = {
       default = lib.mkDefault "brave";
