@@ -25,6 +25,7 @@
 
   modules = {
     lang.list = ["c-cpp" "javascript" "python" "rust" "go" "java"];
+    shells.zsh.enable = true;
     services.ssh.enable = true;
     virtual = {
       container.enable = true;
@@ -43,7 +44,7 @@
       remote.private = {
         vnc = {
           enable = true;
-          auto = true;
+          auto = false;
         };
         streaming = {
           enable = true;

@@ -19,11 +19,11 @@
     lang.list = ["c-cpp" "javascript" "python" "rust" "go" "java"];
     services.ssh.enable = true;
     shells.zsh.enable = true;
-    # virtual = {
-    #   container.enable = true;
-    #   kvm.enable = true;
-    #   waydroid.enable = true;
-    # };
+    virtual = {
+      container.enable = true;
+      # kvm.enable = true;
+      # waydroid.enable = true;
+    };
   };
 
   apps = {

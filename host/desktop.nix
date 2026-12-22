@@ -18,7 +18,7 @@
     };
     term.kitty.enable = lib.mkDefault true;
     fileMgr.thunar.enable = lib.mkDefault true;
-    desktop.editor = {
+    editor = {
       vscodium.enable = true;
       zed.enable = true;
     };
