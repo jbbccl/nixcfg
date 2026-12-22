@@ -7,7 +7,8 @@
   ...
 }: let
   cfg = config.apps.services.ai.dsh;
-  pkg = inputs.deepseek-harness.legacyPackages.${pkgs.stdenv.hostPlatform.system}.presets.tui;
+  # pkg = inputs.deepseek-harness.legacyPackages.${pkgs.stdenv.hostPlatform.system}.presets.tui;
+  pkg = inputs.deepseek-harness.packages.${pkgs.stdenv.hostPlatform.system}.dsh;
 in {
   options.apps.services.ai.dsh.enable = lib.mkEnableOption "dsh (DeepSeek Harness CLI)";
 
