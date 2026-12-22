@@ -20,14 +20,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # 固定 2026-12-08 rev
     sops-nix = {
-      url = "github:Mic92/sops-nix";
+      url = "github:Mic92/sops-nix/031cadb3ecf121a36c6808fd920bc7475e4215e7";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # 固定 2026-11-26 rev
+    # 固定 2026-12-21 rev
     deepseek-harness = {
-      url = "github:moraxyc/deepseek-harness.nix/680feca4ec92cf5acdb6107d91d04bbde1024bd5";
+      url = "github:moraxyc/deepseek-harness.nix/886f582c68c2be99e85368817f63e17692894ef7";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
