@@ -7,6 +7,10 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
+    ../../profiles/daily.nix
+    ../../profiles/d.nix
+    # ../../profiles/o.nix
+    ../../profiles/s.nix
   ];
 
   services.upower.enable = lib.mkForce false;
@@ -36,9 +40,5 @@
     steam.enable = true;
   };
 
-  # networking.interfaces.enp7s0.macAddress = "0A:1B:2C:3D:4E:5F";
-  desktop.winMgr.base.xwayland.scale = 1;
-  desktop.winMgr.niri.outputs = {
-    "DP-1" = {mode = "1920x1080@120.000";};
-  };
+  core.host.monitors."DP-1" = {mode = "1920x1080@120.000";};
 }

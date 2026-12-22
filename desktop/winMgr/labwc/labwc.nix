@@ -6,7 +6,7 @@
   ...
 }: let
   cfg = config.desktop.winMgr.labwc;
-  outputs = lib.attrByPath ["desktop" "winMgr" "niri" "outputs"] {} config;
+  outputs = config.core.host.monitors;
 
   wlrRandrArgs = lib.concatStringsSep " " (
     lib.mapAttrsToList (

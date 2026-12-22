@@ -34,25 +34,6 @@
 in {
   options.desktop.winMgr.niri.enable = lib.mkEnableOption "niri window manager";
   options.desktop.winMgr.niri.mouseAccelSpeed = opt (lib.types.nullOr (lib.types.numbers.between (-1) 1)) null;
-  options.desktop.winMgr.niri.outputs = lib.mkOption {
-    type = lib.types.attrsOf (lib.types.submodule {
-      options = {
-        mode = opt (lib.types.nullOr lib.types.str) null;
-        scale = opt (lib.types.nullOr lib.types.float) null;
-        off = opt lib.types.bool false;
-        transform = opt lib.types.str "normal";
-        position =
-          opt (lib.types.nullOr (lib.types.submodule {
-            options = {
-              x = lib.mkOption {type = lib.types.int;};
-              y = lib.mkOption {type = lib.types.int;};
-            };
-          }))
-          null;
-      };
-    });
-    default = {};
-  };
 
   config = lib.mkIf cfg.enable {
     programs.niri.enable = true;
@@ -64,7 +45,7 @@ in {
         source = ./config;
       };
       "niri/output.kdl" = {
-        text = mkNiriOutputKdl cfg.outputs;
+        text = mkNiriOutputKdl config.core.host.monitors;
         force = true;
       };
       "niri/input.kdl" = {

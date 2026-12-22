@@ -1,63 +1,67 @@
-# https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
-{ lib, self, ... }:
 {
-	imports = [
-		./hardware-configuration.nix
-		./driver.nix
-		./boot.nix
-		../common.nix
-	];
+  lib,
+  self,
+  ...
+}: {
+  imports = [
+    ./hardware-configuration.nix
+    ./driver.nix
+    ./boot.nix
+    ../common.nix
+    ../../profiles/daily.nix
+  ];
 
-	services.logind.settings.Login = {
-		HandleLidSwitch = "suspend";
-		HandleLidSwitchExternalPower = "lock";
-	};
+  services.logind.settings.Login = {
+    HandleLidSwitch = "suspend";
+    HandleLidSwitchExternalPower = "lock";
+  };
 
-    # Esc  cap
-    services.xserver.xkb.options = lib.mkForce "";
-    
-    secrets.path = "${self}/secrets/hjl";
-    core.user.username = "hjl";
-    desktop.winMgr.niri.mouseAccelSpeed = -0.2;
+  services.xserver.xkb.options = lib.mkForce "";
 
-    apps = {
-        toolkits = {
-            packages.enable = true;
-            typst.enable = true;
-            vm-managers.enable = true;
-        };
+  secrets.path = "${self}/secrets/hjl";
+  core.user.username = "hjl";
+  desktop.winMgr.niri.mouseAccelSpeed = -0.2;
 
-        services = {
-            ai.enable = true;
-            ai.opencode.enable = true;
-            ai.pi.enable = true;
-            proxy.enable = true;
-            proxy.mihomo.enable = true;
-            remote.private = {
-                vnc.enable = true;
-                vnc.auto = true;
-                streaming.enable = true;
-                streaming.moonlight = true;
-                easytier = {
-                    enable = true;
-                    ipv4 = "10.144.144.3/24";
-                    peers = ["wss://app.bigdogbarks.top"];
-                };
-            };
-            k8s = {
-                k3s.enable = false;
-                kind.enable = false;
-            };
-        };
-        game = {
-            wine.enable = false;
-            hmcl.enable = true;
-            steam.enable = true;
-        };
-        pentest = {
-            packages.enable = false;
-            wireshark.enable = false;
-            yakit.enable = false;
-        };
+  modules = {
+    lang.list = ["c-cpp" "javascript" "python" "rust" "go" "java"];
+    services.ssh.enable = true;
+    virtual = {
+      container.enable = true;
+      kvm.enable = true;
     };
+  };
+
+  desktop.editor.vscodium.enable = true;
+
+  apps = {
+    toolkits.vm-managers.enable = true;
+
+    services = {
+      ai = {
+        opencode.enable = true;
+        pi.enable = true;
+      };
+      remote.private = {
+        vnc = {
+          enable = true;
+          auto = true;
+        };
+        streaming = {
+          enable = true;
+          moonlight = true;
+        };
+        easytier = {
+          enable = true;
+          ipv4 = "10.144.144.3/24";
+          peers = ["wss://app.bigdogbarks.top"];
+        };
+      };
+    };
+
+    game = {
+      wine.enable = false;
+      hmcl.enable = true;
+      steam.enable = true;
+    };
+  };
 }

@@ -7,15 +7,10 @@
 }: let
   cfg = config.desktop.winMgr.base.xwayland;
   base = config.desktop.base;
-  dpi = builtins.floor (96.0 * cfg.scale + 0.5);
+  dpi = builtins.floor (96.0 * config.core.host.scale + 0.5);
 in {
-  options.desktop.winMgr.base.xwayland = {
-    enable = lib.mkEnableOption "XWayland (xwayland-satellite, xsettingsd, Xresources)";
-    scale = lib.mkOption {
-      type = lib.types.number;
-      default = 1;
-    };
-  };
+  options.desktop.winMgr.base.xwayland.enable =
+    lib.mkEnableOption "XWayland (xwayland-satellite, xsettingsd, Xresources)";
 
   config = lib.mkIf cfg.enable {
     environment.sessionVariables.XAUTHORITY = "$HOME/.Xauthority";

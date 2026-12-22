@@ -5,7 +5,7 @@
   ...
 }: let
   cfg = config.apps.game.steam;
-  scale = lib.attrByPath ["desktop" "winMgr" "base" "xwayland" "scale"] 1.0 config;
+  scale = config.core.host.scale;
 in {
   options.apps.game.steam.enable = lib.mkEnableOption "Steam";
 

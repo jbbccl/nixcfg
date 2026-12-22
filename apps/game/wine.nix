@@ -29,7 +29,10 @@ in {
       home.activation.wineWayland = lib.hm.dag.entryAfter ["writeBoundary"] ''
         export WINEPREFIX="$HOME/.wine"
         if ! ${pkgs.gnugrep}/bin/grep -q '"Graphics"="wayland,x11"' "$WINEPREFIX/user.reg" 2>/dev/null; then
-          [ -s "$WINEPREFIX/user.reg" ] || run ${cfg.package}/bin/wineboot --init || true
+          if [ -d "$WINEPREFIX" ] && [ ! -s "$WINEPREFIX/system.reg" ]; then
+            run rm -f "$WINEPREFIX"/*.reg "$WINEPREFIX/.update-timestamp"
+          fi
+          [ -s "$WINEPREFIX/system.reg" ] || run ${cfg.package}/bin/wineboot --init || true
           run ${cfg.package}/bin/wine reg add 'HKCU\Software\Wine\Drivers' /v Graphics /d "wayland,x11" /f || true
           run ${cfg.package}/bin/wineserver -w || true
         fi

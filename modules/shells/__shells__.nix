@@ -4,18 +4,17 @@
   pkgs,
   username,
   ...
-}: {
-  options.modules.shells.enable = lib.mkEnableOption "shells";
-
+}: let
+  cfg = config.modules.shells;
+  anyEnabled = cfg.fish.enable || cfg.zsh.enable || cfg.git.enable;
+in {
   imports = [
     ./fish/fish.nix
     ./zsh/zsh.nix
     ./git.nix
   ];
 
-  config = lib.mkIf config.modules.shells.enable {
-    modules.shells.git.enable = lib.mkDefault true;
-
+  config = lib.mkIf anyEnabled {
     home-manager.users.${username}.home.sessionPath = ["/home/${username}/.local/bin"];
 
     # ───── shell toolkits ─────────────────────────

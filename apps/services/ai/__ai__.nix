@@ -30,8 +30,6 @@
     esac
   '';
 in {
-  options.apps.services.ai.enable = lib.mkEnableOption "AI services";
-
   imports = [
     ./opencode/opencode.nix
     ./pi/pi.nix
@@ -39,7 +37,7 @@ in {
     ./antigravity/antigravity.nix
   ];
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable) {
     sops.secrets.api-key-env = {
       sopsFile = config.secrets.path + "/api_keys.yaml";
       owner = "${username}";

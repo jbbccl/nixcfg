@@ -5,6 +5,10 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
+    ../../profiles/daily.nix
+    ../../profiles/d.nix
+    ../../profiles/o.nix
+    ../../profiles/s.nix
   ];
 
   services.logind.settings.Login = {
@@ -13,16 +17,15 @@
     HandleLidSwitchDocked = "suspend";
     HoldoffTimeoutSec = "5s";
   };
-  desktop.winMgr = {
-    base.xwayland.scale = 1.5;
-    niri.outputs = {
-      "eDP-1" = {
-        mode = "3414x2134@60.0";
-        scale = 1.5;
-        position = {
-          x = 1280;
-          y = 0;
-        };
+
+  core.host = {
+    scale = 1.5;
+    monitors."eDP-1" = {
+      mode = "3414x2134@60.0";
+      scale = 1.5;
+      position = {
+        x = 1280;
+        y = 0;
       };
     };
   };

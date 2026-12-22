@@ -13,12 +13,8 @@
 }: {
   imports = [
     "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-base.nix"
-
-    ../../core/__core__.nix
-    ../../secrets/__secrets__.nix
-    ../../modules/shells/__shells__.nix
-    ../../desktop/__desktop__.nix
-    ../../apps/services/ai/__ai__.nix
+    ../common.nix
+    ../../profiles/desktop.nix
   ];
 
   # 有意为之: hm 在开机激活阶段执行, 确保 systemd --user 读取 environment.d 前文件已就绪
@@ -26,15 +22,11 @@
 
   core.user.username = "nixos";
 
-  modules.shells.enable = true;
-  modules.shells.fish.enable = true;
-
   # ISO 用户是 nixos, 默认路径 secrets/nixos 不存在会让 sops 断言失败;
   # 指向 e 的目录即可构建, 运行时没有私钥, 解密失败可忽略。
   secrets.path = "${self}/secrets/e";
 
   # ISO 无 age key: sops 渲染报 failed unit 但不影响运行, opencode 用免费额度应急
-  apps.services.ai.enable = true;
   apps.services.ai.opencode.enable = true;
 
   environment.systemPackages = with pkgs; [

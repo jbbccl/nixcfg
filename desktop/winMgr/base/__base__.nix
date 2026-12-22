@@ -4,7 +4,8 @@
   pkgs,
   ...
 }: let
-  cfg = config.desktop.winMgr.base;
+  wm = config.desktop.winMgr;
+  anyWm = (wm.niri.enable or false) || (wm.labwc.enable or false);
 in {
   imports = [
     ./polkit.nix
@@ -12,9 +13,7 @@ in {
     ./xwayland.nix
   ];
 
-  options.desktop.winMgr.base.enable = lib.mkEnableOption "base";
-
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf anyWm {
     desktop.winMgr.base.polkit.enable = lib.mkDefault true;
     desktop.winMgr.base.xdg.enable = lib.mkDefault true;
     desktop.winMgr.base.xwayland.enable = lib.mkDefault true;

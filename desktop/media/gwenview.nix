@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.apps.toolkits.gwenview;
+  cfg = config.desktop.media.gwenview;
 in {
-  options.apps.toolkits.gwenview.enable = lib.mkEnableOption "Gwenview image viewer & annotator";
+  options.desktop.media.gwenview.enable = lib.mkEnableOption "Gwenview image viewer & annotator";
 
   config = lib.mkIf cfg.enable {
     xdg.mime.defaultApplications = lib.genAttrs [
