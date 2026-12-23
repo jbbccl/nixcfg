@@ -9,17 +9,16 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1797850466,
-        "narHash": "sha256-8+shsshg62LlTNJdDc2gzAoJfGgun/vbHyOhQZGg0mE=",
+        "lastModified": 1798021237,
+        "narHash": "sha256-NB3veYB2Nayk6Co6vtQV1vte/T8PiEjqqniIzqmpET0=",
         "owner": "moraxyc",
         "repo": "deepseek-harness.nix",
-        "rev": "886f582c68c2be99e85368817f63e17692894ef7",
+        "rev": "aac0ab537dd77f65083a04636c437227d50961d8",
         "type": "github"
       },
       "original": {
         "owner": "moraxyc",
         "repo": "deepseek-harness.nix",
-        "rev": "886f582c68c2be99e85368817f63e17692894ef7",
         "type": "github"
       }
     },

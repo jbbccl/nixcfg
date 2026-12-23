@@ -1,13 +1,13 @@
 {
   description = "Optimized NixOS Flake Configuration";
 
-  # nixConfig = {
-  #   extra-substituters = ["https://pwndbg.cachix.org" "https://deepseek-harness-nix.cachix.org"];
-  #   extra-trusted-public-keys = [
-  #     "pwndbg.cachix.org-1:HhtIpP7j73SnuzLgobqqa8LVTng5Qi36sQtNt79cD3k="
-  #     "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
-  #   ];
-  # };
+  nixConfig = {
+    extra-substituters = ["https://pwndbg.cachix.org" "https://deepseek-harness-nix.cachix.org"];
+    extra-trusted-public-keys = [
+      "pwndbg.cachix.org-1:HhtIpP7j73SnuzLgobqqa8LVTng5Qi36sQtNt79cD3k="
+      "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
+    ];
+  };
 
   inputs = {
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -26,9 +26,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # 固定 2026-12-21 rev
     deepseek-harness = {
-      url = "github:moraxyc/deepseek-harness.nix/886f582c68c2be99e85368817f63e17692894ef7";
+      url = "github:moraxyc/deepseek-harness.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
