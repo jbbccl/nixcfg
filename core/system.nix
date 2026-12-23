@@ -44,6 +44,14 @@
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
       "https://cache.nixos.org/"
     ];
+    extra-substituters = [
+      "https://pwndbg.cachix.org"
+      "https://deepseek-harness-nix.cachix.org"
+    ];
+    extra-trusted-public-keys = [
+      "pwndbg.cachix.org-1:HhtIpP7j73SnuzLgobqqa8LVTng5Qi36sQtNt79cD3k="
+      "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
+    ];
     experimental-features = ["nix-command" "flakes"];
     max-jobs = "auto";
     cores = 0;

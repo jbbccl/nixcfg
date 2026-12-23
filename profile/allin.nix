@@ -21,6 +21,7 @@
       container.enable = lib.mkDefault true;
       kvm.enable = lib.mkDefault true;
       waydroid.enable = lib.mkDefault true;
+      i915-sriov.enable = lib.mkDefault true;
     };
   };
 

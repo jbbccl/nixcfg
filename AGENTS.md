@@ -39,7 +39,7 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 # Critical constraints
 
 Never upgrade locked inputs.
-flake.nix intentionally pins nixpkgs-unstable (to avoid a 7.3.4-zen kernel early-probe panic on B550), deepseek-harness, and i915-sriov to specific revisions.
+flake.nix intentionally pins nixpkgs-unstable (to avoid a 7.3.4-zen kernel early-probe panic on B550) and deepseek-harness to specific revisions (and modules/virtual/i915-sriov.nix pins i915-sriov-dkms).
 Do not change pinned revisions and do not run `nix flake update` unless the user explicitly asks.
 
 Never auto-discover modules.
@@ -84,7 +84,7 @@ nixcfg/
 └── secrets/
 ```
 
-flake.nix is the root. It wires sharedModules (home-manager, sops-nix) and exposes inputs.nixpkgs-stable (nixos-26.05) as a fallback when an unstable package fails to build.
+flake.nix is the root. It wires sharedModules (home-manager, sops-nix), exposes inputs.nixpkgs-stable (nixos-26.05) as a fallback when an unstable package fails to build, and exports `lib.mkSystem` plus `nixosModules.{common, lite, daily, allin}` for external downstream host flakes.
 
 Shared host presets live under `profile/` using `lib.mkDefault`. Profile files are standalone and must not import one another.
 - `host/common.nix`: host-layer capability registration (core, modules, desktop, apps, secrets)
@@ -96,7 +96,7 @@ All variable per-host features (languages, editors, virtualization, AI, k8s, pen
 
 There are four targets, all x86_64-linux:
 
-- lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily`); loads i915-sriov module, enables full dev/ops/sec and safeeyes
+- lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily`); enables `modules.virtual.i915-sriov`, full dev/ops/sec, and safeeyes
 - pc: desktop, host/pc/configuration.nix (`common` + `lite` + `daily`); enables dev, sunshine, EasyTier relay, linuwowo/gamepad/steam; disables upower
 - hjl: separate-user host, host/hjl/configuration.nix (`common` + `lite` + `daily`); username = "hjl" and secrets/hjl
 - install-iso: offline installer image, host/install-iso/configuration.nix (`common` + `lite`); intentionally sets home-manager.startAsUserService = false so environment.d is ready
@@ -189,8 +189,7 @@ To add a host:
 3. Keep all host-specific differences under host/<new-host>/
 
 secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}".
-If a host or image uses a username without a matching secrets directory, for example install-iso with "nixos", you must override:
-secrets.path = "${self}/secrets/e";
+If a host or image uses a username without a matching secrets directory, for example install-iso with "nixos", or lives in an external downstream flake, you must override `secrets.path` (e.g. `"${self}/secrets/e"` in-repo or `./secrets` downstream).
 Otherwise evaluation or activation will fail.
 
 desktop.winMgr may enable multiple window managers at once.

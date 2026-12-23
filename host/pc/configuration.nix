@@ -23,6 +23,7 @@
       container.enable = true;
       # kvm.enable = true;
       # waydroid.enable = true;
+      # i915-sriov.enable = true;
     };
   };
 

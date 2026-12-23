@@ -30,11 +30,6 @@
       url = "github:moraxyc/deepseek-harness.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    i915-sriov = {
-      url = "https://github.com/strongtz/i915-sriov-dkms/archive/refs/tags/2026.11.26.tar.gz";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs = inputs @ {
@@ -66,11 +61,17 @@
         modules = sharedModules ++ modules;
       };
   in {
+    lib.mkSystem = mkSystem;
+
+    nixosModules = {
+      common = ./host/common.nix;
+      lite = ./profile/lite.nix;
+      daily = ./profile/daily.nix;
+      allin = ./profile/allin.nix;
+    };
+
     nixosConfigurations = {
-      lap = mkSystem "lap" [
-        inputs.i915-sriov.nixosModules.default
-        ./host/lap/configuration.nix
-      ];
+      lap = mkSystem "lap" [./host/lap/configuration.nix];
       pc = mkSystem "pc" [./host/pc/configuration.nix];
       hjl = mkSystem "hjl" [./host/hjl/configuration.nix];
       install-iso = mkSystem "iso-installer" [./host/install-iso/configuration.nix];
