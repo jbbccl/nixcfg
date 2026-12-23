@@ -5,8 +5,8 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
-    ../desktop.nix
-    ../daily.nix
+    ../../profile/lite.nix
+    ../../profile/daily.nix
   ];
 
   services.logind.settings.Login = {

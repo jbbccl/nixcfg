@@ -8,8 +8,8 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
-    ../desktop.nix
-    ../daily.nix
+    ../../profile/lite.nix
+    ../../profile/daily.nix
   ];
 
   services.logind.settings.Login = {
@@ -38,7 +38,7 @@
     winMgr.niri.mouseAccelSpeed = -0.2;
     editor = {
       vscodium.enable = true;
-      # zed.enable = true;
+      zed.enable = true;
     };
   };
 
@@ -53,7 +53,7 @@
         # antigravity.enable = true;
         codex.enable = true;
         dsh.enable = true;
-        opencode.enable = true;
+        # opencode.enable = true;
         # pi.enable = true;
       };
       k8s = {

@@ -1,4 +1,4 @@
-# host/install-iso/configuration.nix — offline installer ISO with full desktop
+# host/install-iso/configuration.nix — offline installer ISO with desktop-lite
 #
 # Build: nix build .#nixosConfigurations.install-iso.config.system.build.isoImage
 # Usage: dd to USB → boot → tuigreet login → niri → partitionmanager → install
@@ -14,7 +14,7 @@
   imports = [
     "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-base.nix"
     ../common.nix
-    ../desktop.nix
+    ../../profile/lite.nix
   ];
 
   # 有意为之: hm 在开机激活阶段执行, 确保 systemd --user 读取 environment.d 前文件已就绪
@@ -28,6 +28,7 @@
 
   # ISO 无 age key: sops 渲染报 failed unit 但不影响运行, opencode 用免费额度应急
   apps.services.ai.opencode.enable = true;
+  apps.toolkits.disk.enable = true;
 
   environment.systemPackages = with pkgs; [
     kdePackages.partitionmanager

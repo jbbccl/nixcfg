@@ -7,8 +7,8 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
-    ../desktop.nix
-    ../daily.nix
+    ../../profile/lite.nix
+    ../../profile/daily.nix
   ];
 
   services.upower.enable = lib.mkForce false;
