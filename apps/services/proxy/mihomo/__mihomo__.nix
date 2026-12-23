@@ -1,5 +1,4 @@
 {
-  self,
   config,
   pkgs,
   lib,
@@ -19,6 +18,7 @@ in {
       group = "root";
       mode = "0400";
       content = airports.substitute template;
+      restartUnits = ["mihomo.service"];
     };
 
     services.mihomo = {
@@ -26,13 +26,12 @@ in {
       configFile = config.sops.templates."mihomo-config.yaml".path;
       webui = pkgs.metacubexd;
       tunMode = true;
-      # PROCESS-NAME 规则需要读取其他用户的 /proc
-      processesInfo = true;
     };
     networking.firewall.trustedInterfaces = ["Meta"];
 
     systemd.services.mihomo = {
-      # 不阻塞开机: 脱离 network-online 关键链, 上游连接失败会自动重试
+      # 启动时 Wi-Fi 可能还没有 IPv6 地址，仍需建立双栈 TUN。
+      environment.SKIP_SYSTEM_IPV6_CHECK = "1";
       after = lib.mkForce ["network.target"];
       requires = lib.mkForce [];
     };
