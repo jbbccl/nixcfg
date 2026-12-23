@@ -33,33 +33,42 @@ proxy-providers:
       udp: true
 
 proxy-groups:
-  - name: 节点选择
-    type: select
-    proxies: [香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT]
-  - name: Google 服务
-    type: select
-    default-selected: 日本节点
-    proxies: &sites [节点选择, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT]
-  - {name: GitHub 服务, type: select, proxies: *sites}
-  - {name: YouTube 服务, type: select, proxies: *sites}
-  - {name: AI 服务, type: select, proxies: *sites}
+  - {name: 节点选择, type: select, proxies: [香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT]}
+
+  # 独立分流服务
+  - &site {name: OpenAI, type: select, proxies: [节点选择, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, 全部节点 2, 全部节点 3, DIRECT]}
+  - {<<: *site, name: GitHub 服务}
+  - {<<: *site, name: Google 服务, default-selected: 日本节点}
+
   # MetaCubeXD 按 GLOBAL 的列表排序，漏列的组会排到节点选择前面。
-  - name: GLOBAL
-    type: select
-    proxies: [节点选择, Google 服务, GitHub 服务, YouTube 服务, AI 服务, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT]
-  - &nodes
-    name: 全部节点
-    type: select
-    use: [Airport_01, Airport_02]
-    empty-fallback: REJECT
-  - {<<: *nodes, name: 香港节点, filter: '(?i)香港|🇭🇰|Hong ?Kong|\bHK\b'}
-  - {<<: *nodes, name: 新加坡节点, filter: '(?i)新加坡|🇸🇬|Singapore|\bSG\b'}
-  - {<<: *nodes, name: 日本节点, filter: '(?i)日本|🇯🇵|Japan|\bJP\b'}
+  - {name: GLOBAL, type: select, proxies: [节点选择, Google 服务, OpenAI, GitHub 服务, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, 全部节点 2, 全部节点 3, DIRECT]}
+
+  # 节点池与地区组
+  - &nodes {name: 全部节点, type: select, use: [Airport_01, Airport_02], empty-fallback: REJECT}
+  - {<<: *nodes, name: 全部节点 2}
+  - {<<: *nodes, name: 全部节点 3}
+  - {<<: *nodes, name: 香港节点, proxies: [香港故障转移, 香港自动测速], filter: &hk '(?i)香港|🇭🇰|Hong ?Kong|\bHK\b'}
+  - {<<: *nodes, name: 新加坡节点, proxies: [新加坡故障转移, 新加坡自动测速], filter: &sg '(?i)新加坡|🇸🇬|Singapore|\bSG\b'}
+  - {<<: *nodes, name: 日本节点, proxies: [日本故障转移, 日本自动测速], filter: &jp '(?i)日本|🇯🇵|Japan|\bJP\b'}
   # 台湾优先展示 YouTube 识别为 TW 的第二家订阅线路。
-  - {<<: *nodes, name: 台湾节点, use: [Airport_02, Airport_01], filter: '(?i)台湾|台灣|🇹🇼|Taiwan|\bTW\b'}
-  - {<<: *nodes, name: 美国节点, filter: '(?i)美国|美國|🇺🇸|United States|Los Angeles|Seattle|\bUSA?\b'}
-  - {<<: *nodes, name: 欧洲节点, filter: '欧洲|德国|英国|法国|荷兰|瑞士|意大利|西班牙|瑞典|芬兰|波兰|🇩🇪|🇬🇧|🇫🇷|🇳🇱|🇨🇭|🇮🇹|🇪🇸|🇸🇪|🇫🇮|🇵🇱'}
+  - {<<: *nodes, name: 台湾节点, use: [Airport_02, Airport_01], proxies: [台湾故障转移, 台湾自动测速], filter: &tw '(?i)台湾|台灣|🇹🇼|Taiwan|\bTW\b'}
+  - {<<: *nodes, name: 美国节点, proxies: [美国故障转移, 美国自动测速], filter: &us '(?i)美国|美國|🇺🇸|United States|Los Angeles|Seattle|\bUSA?\b'}
+  - {<<: *nodes, name: 欧洲节点, proxies: [欧洲故障转移, 欧洲自动测速], filter: &eu '欧洲|德国|英国|法国|荷兰|瑞士|意大利|西班牙|瑞典|芬兰|波兰|🇩🇪|🇬🇧|🇫🇷|🇳🇱|🇨🇭|🇮🇹|🇪🇸|🇸🇪|🇫🇮|🇵🇱'}
   - {<<: *nodes, name: 自建/家宽节点, filter: '(?i)自建|家宽|家寬|住宅|residential|home|private'}
+
+  # 隐藏的地区自动策略（故障转移：按顺序死守首个健康节点；自动测速：按最低延迟选）
+  - &fallback {name: 香港故障转移, type: fallback, use: [Airport_01, Airport_02], filter: *hk, url: https://www.gstatic.com/generate_204, interval: 300, max-failed-times: 3, hidden: true, empty-fallback: REJECT}
+  - {<<: *fallback, name: 新加坡故障转移, filter: *sg}
+  - {<<: *fallback, name: 日本故障转移, filter: *jp}
+  - {<<: *fallback, name: 台湾故障转移, use: [Airport_02, Airport_01], filter: *tw}
+  - {<<: *fallback, name: 美国故障转移, filter: *us}
+  - {<<: *fallback, name: 欧洲故障转移, filter: *eu}
+  - &urltest {name: 香港自动测速, type: url-test, use: [Airport_01, Airport_02], filter: *hk, url: https://www.gstatic.com/generate_204, interval: 300, tolerance: 50, hidden: true, empty-fallback: REJECT}
+  - {<<: *urltest, name: 新加坡自动测速, filter: *sg}
+  - {<<: *urltest, name: 日本自动测速, filter: *jp}
+  - {<<: *urltest, name: 台湾自动测速, use: [Airport_02, Airport_01], filter: *tw}
+  - {<<: *urltest, name: 美国自动测速, filter: *us}
+  - {<<: *urltest, name: 欧洲自动测速, filter: *eu}
 
 tun:
   enable: true
@@ -79,7 +88,6 @@ tun:
 
 dns:
   enable: true
-  listen: 127.0.0.1:1053
   ipv6: true
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
@@ -90,10 +98,8 @@ dns:
     - '+.eu.org'
     - '+.bigdogbarks.top'
     - '+.argotunnel.com'
-  default-nameserver: [223.5.5.5, 119.29.29.29]
-  proxy-server-nameserver: &domestic
-    - https://223.5.5.5/dns-query
-    - https://doh.pub/dns-query
+  default-nameserver: [https://223.5.5.5/dns-query, https://223.6.6.6/dns-query]
+  proxy-server-nameserver: &domestic [https://223.5.5.5/dns-query, https://doh.pub/dns-query]
   direct-nameserver: *domestic
   nameserver-policy:
     'rule-set:private_domain': system
@@ -109,11 +115,10 @@ sniffer:
     HTTP: {ports: [80, 8080-8880], override-destination: true}
     TLS: {ports: [443, 8443]}
     QUIC: {ports: [443, 8443]}
-  skip-domain:
-    - Mijia Cloud
-    - '+.push.apple.com'
+  skip-domain: [Mijia Cloud, '+.push.apple.com']
 
 rules:
+  # 直连与拦截
   - IP-CIDR,210.34.84.127/32,DIRECT,no-resolve
   - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,private_domain,DIRECT
@@ -123,10 +128,13 @@ rules:
   - RULE-SET,apple_cn,DIRECT
   - RULE-SET,pt,DIRECT
   - RULE-SET,trackers,DIRECT
+
+  # 独立分流服务
   - RULE-SET,github,GitHub 服务
-  - RULE-SET,youtube,YouTube 服务
-  - RULE-SET,ai,AI 服务
+  - RULE-SET,openai,OpenAI
   - RULE-SET,google,Google 服务
+
+  # 通用兜底
   - RULE-SET,cn_domain,DIRECT
   - RULE-SET,foreign_domain,节点选择
   - RULE-SET,cn_ip,DIRECT,no-resolve
@@ -142,44 +150,15 @@ rule-providers:
     interval: 86400
     proxy: 节点选择
     url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs
-  cn_domain:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs
-  foreign_domain:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs
-  ads:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs
-  github:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs
-  youtube:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs
-  ai:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs
-  google:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs
-  steam_cn:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam@cn.mrs
-  apple_cn:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple@cn.mrs
-  pt:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-pt.mrs
-  trackers:
-    <<: *domain
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-public-tracker.mrs
-  private_ip:
-    <<: *domain
-    behavior: ipcidr
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs
-  cn_ip:
-    <<: *domain
-    behavior: ipcidr
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs
+  cn_domain:      {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs}
+  foreign_domain: {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs}
+  ads:            {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs}
+  github:         {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs}
+  openai:         {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs}
+  google:         {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs}
+  steam_cn:       {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam@cn.mrs}
+  apple_cn:       {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple@cn.mrs}
+  pt:             {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-pt.mrs}
+  trackers:       {<<: *domain, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-public-tracker.mrs}
+  private_ip:     {<<: *domain, behavior: ipcidr, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs}
+  cn_ip:          {<<: *domain, behavior: ipcidr, url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs}

@@ -8,7 +8,7 @@
   airports = import ../airports.nix {inherit config lib;};
   template = builtins.readFile ./config.yaml;
 in {
-  options.apps.services.proxy.mihomo.enable = lib.mkEnableOption "mihomo proxy";
+  options.apps.services.proxy.mihomo.enable = lib.mkEnableOption "mihomo proxy, rm -rf /var/lib/private/mihomo/rules";
 
   config = lib.mkIf cfg.enable {
     sops.secrets = airports.secrets;
@@ -34,6 +34,10 @@ in {
       environment.SKIP_SYSTEM_IPV6_CHECK = "1";
       after = lib.mkForce ["network.target"];
       requires = lib.mkForce [];
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = "3s";
+      };
     };
   };
 }
