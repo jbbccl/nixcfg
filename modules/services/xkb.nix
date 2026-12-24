@@ -3,12 +3,12 @@
   lib,
   ...
 }: {
-  options.modules.services.xkb.enable = lib.mkEnableOption "xkb keymap (us + caps:swapescape)";
+  options.modules.services.xkb.enable = lib.mkEnableOption "xkb keymap (us + caps:escape)";
 
   config = lib.mkIf config.modules.services.xkb.enable {
     services.xserver.xkb = {
       layout = "us";
-      options = "caps:escape"; # "caps:swapescape"
+      options = "caps:escape";
     };
   };
 }

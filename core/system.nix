@@ -1,16 +1,20 @@
-{username, lib, inputs, ...}: {
+{lib, inputs, ...}: {
   time.timeZone = "Asia/Shanghai";
   i18n.defaultLocale = "zh_CN.UTF-8";
 
   nixpkgs.config.allowUnfree = true;
-    
-    
+
   boot.zfs.forceImportRoot = false; # 无 ZFS, 按 26.11 推荐关闭强制导入
 
   # graphical-desktop 默认拉起语音合成 (含 0.6G 语音库), 桌面不用无障碍朗读则关掉
   services.speechd.enable = false;
 
-  # zram
+  # 压缩内存优先于磁盘 swap
+  zramSwap = {
+    enable = lib.mkDefault true;
+    priority = lib.mkDefault 10;
+  };
+
   boot.kernel.sysctl = {
     "vm.swappiness" = 180;
     "vm.page-cluster" = 0;
@@ -30,10 +34,6 @@
   nix.daemonCPUSchedPolicy = "batch";
   nix.daemonIOSchedClass = "idle";
 
-  # services.logind.settings.Login = {
-  #     KillUserProcesses = true;
-  # };
-
   nix.registry.nixpkgs.flake = inputs.nixpkgs;
 
   nix.settings = {
@@ -45,22 +45,17 @@
       "https://cache.nixos.org/"
     ];
     extra-substituters = [
-      "https://pwndbg.cachix.org"
       "https://deepseek-harness-nix.cachix.org"
     ];
     extra-trusted-public-keys = [
-      "pwndbg.cachix.org-1:HhtIpP7j73SnuzLgobqqa8LVTng5Qi36sQtNt79cD3k="
       "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
     ];
     experimental-features = ["nix-command" "flakes"];
     max-jobs = "auto";
-    cores = 0;
     connect-timeout = 5;
     fallback = true;
     min-free = 5 * 1024 * 1024 * 1024;
     max-free = 15 * 1024 * 1024 * 1024;
-    # 已有每日定时 nix.optimise，关闭实时优化避免拖慢每次 rebuild
-    auto-optimise-store = false;
   };
 
   nix.optimise = {
@@ -109,12 +104,8 @@
 
   documentation.enable = false;
 
-  security.sudo = {
-    enable = true;
-
-    extraConfig = ''
-      Defaults env_keep += "http_proxy https_proxy ftp_proxy rsync_proxy all_proxy"
-      Defaults env_keep += "HTTP_PROXY HTTPS_PROXY FTP_PROXY RSYNC_PROXY ALL_PROXY"
-    '';
-  };
+  security.sudo.extraConfig = ''
+    Defaults env_keep += "http_proxy https_proxy ftp_proxy rsync_proxy all_proxy"
+    Defaults env_keep += "HTTP_PROXY HTTPS_PROXY FTP_PROXY RSYNC_PROXY ALL_PROXY"
+  '';
 }

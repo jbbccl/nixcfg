@@ -58,10 +58,4 @@
       ];
     };
   };
-
-  # 压缩内存优先于 13G 磁盘 swap
-  zramSwap = {
-    enable = true;
-    priority = 10;
-  };
 }

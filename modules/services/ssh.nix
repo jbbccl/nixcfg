@@ -1,5 +1,4 @@
 {
-  self,
   username,
   config,
   lib,
@@ -12,7 +11,7 @@
     sops.secrets.github = {
       sopsFile = config.secrets.path + "/ssh_keys.yaml";
       mode = "0600";
-      owner = "${username}";
+      owner = username;
       group = "users";
     };
 

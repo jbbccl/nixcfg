@@ -1,27 +1,27 @@
 {
   config,
   lib,
-  pkgs,
   username,
   ...
-}: {
+}: let
+  cfg = config.modules.shells.zsh;
+in {
   options.modules.shells.zsh.enable = lib.mkEnableOption "zsh shell";
 
-  config = lib.mkIf config.modules.shells.zsh.enable {
+  config = lib.mkIf cfg.enable {
     programs.zsh = {
       enable = true;
       enableCompletion = true;
       autosuggestions.enable = true;
       syntaxHighlighting.enable = true;
     };
-    environment.sessionVariables = {
-      ZDOTDIR = "$HOME/.config/zsh";
-    };
+
     home-manager.users.${username} = {
-      home.file.".config/zsh" = {
+      home.sessionVariables.ZDOTDIR = "/home/${username}/.config/zsh";
+
+      xdg.configFile."zsh/.zshrc" = {
         force = true;
-        recursive = true;
-        source = ./config;
+        source = ./config/.zshrc;
       };
     };
   };

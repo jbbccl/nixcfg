@@ -6,7 +6,6 @@
   networking = {
     inherit hostName;
     networkmanager.enable = true;
-    # networkmanager.wifi.backend = "iwd";
     nftables.enable = true;
     firewall.enable = true;
   };
@@ -14,8 +13,5 @@
 
   systemd.services.NetworkManager-wait-online.enable = false;
 
-  boot.kernel.sysctl = {
-    "net.ipv4.ip_forward" = 1;
-    "net.ipv4.conf.all.forwarding" = 1;
-  };
+  boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
 }

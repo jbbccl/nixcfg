@@ -6,7 +6,7 @@
     };
     virtual = {
       nix-ld.enable = lib.mkDefault true;
-      appimage.enable = lib.mkDefault true;
+      portable.enable = lib.mkDefault true;
     };
   };
 

@@ -3,7 +3,7 @@
     ./nix-ld.nix
     ./kvm.nix
     ./container.nix
-    ./appimage.nix
+    ./portable.nix
     ./waydroid.nix
     ./i915-sriov.nix
   ];

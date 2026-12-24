@@ -11,7 +11,6 @@ in {
 
   config = lib.mkIf cfg.enable {
     virtualisation = {
-      containers.enable = true;
       # 短名 (nginx / redis) 直接补全到 docker.io
       containers.registries.settings."unqualified-search-registries" = ["docker.io"];
       podman = {

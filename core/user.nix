@@ -17,18 +17,8 @@
     users.users.${username} = {
       uid = 1000;
       isNormalUser = true;
-      ignoreShellProgramCheck = true;
-      extraGroups = ["wheel" "video" "audio" "render"];
+      extraGroups = ["wheel" "render"];
       linger = true;
     };
-
-    security.pam.loginLimits = [
-      {
-        domain = username;
-        type = "-";
-        item = "memlock";
-        value = "unlimited";
-      }
-    ];
   };
 }

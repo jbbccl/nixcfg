@@ -6,7 +6,7 @@
   ...
 }:
 lib.mkIf (builtins.elem "c-cpp" config.modules.lang.list) {
-  environment.systemPackages = with pkgs; [
+  home-manager.users.${username}.home.packages = with pkgs; [
     gcc
     clang-tools
     gnumake
@@ -15,7 +15,5 @@ lib.mkIf (builtins.elem "c-cpp" config.modules.lang.list) {
     gdb
     lldb
     pkg-config
-
-    openssl.dev
   ];
 }

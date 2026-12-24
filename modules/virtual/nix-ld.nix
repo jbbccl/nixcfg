@@ -15,22 +15,13 @@ in {
       libraries = with pkgs; [
         libusb1
         cups # libcups.so.2 (playwright chromium)
-        mesa # libgbm.so.1
+        mesa
         libgbm
         libXScrnSaver
         vulkan-loader
 
-        stdenv.cc.cc
-        zlib
-        zstd
-        openssl
-        curl
         glib
-        glibc
         dbus
-        systemd
-        util-linux
-        libGL
         libglvnd
         libxkbcommon
         fontconfig
@@ -56,7 +47,6 @@ in {
         libXi
         libXinerama
         libxcb
-
         libxshmfence
 
         gtk3

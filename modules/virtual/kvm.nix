@@ -13,8 +13,11 @@ in {
     virtualisation.libvirtd = {
       enable = true;
       onShutdown = "suspend";
-      # 关机 10s
       shutdownTimeout = 15;
+      qemu = {
+        package = pkgs.qemu_kvm;
+        vhostUserPackages = [pkgs.virtiofsd];
+      };
     };
 
     # 该单元来自 libvirt 自带 unit, 默认 TimeoutStopSec=0(无限), 再兜一层
@@ -27,14 +30,17 @@ in {
       '';
     };
 
-    environment.systemPackages = with pkgs; [
-      qemu_kvm
-      OVMFFull
-      virtiofsd
-    ];
-
     networking.firewall.trustedInterfaces = ["virbr0"];
 
     users.users.${username}.extraGroups = ["libvirtd" "kvm"];
+
+    security.pam.loginLimits = [
+      {
+        domain = username;
+        type = "-";
+        item = "memlock";
+        value = "unlimited";
+      }
+    ];
   };
 }

@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  username,
   ...
 }: let
   cfg = config.modules.services.audio;
@@ -14,7 +13,6 @@ in {
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
-      services.pulseaudio.enable = false;
       security.rtkit.enable = true;
 
       services.pipewire = {
@@ -22,7 +20,6 @@ in {
         alsa.enable = true;
         alsa.support32Bit = true;
         pulse.enable = true;
-        wireplumber.enable = true;
       };
     }
 
@@ -48,9 +45,7 @@ in {
         };
       };
 
-      environment.systemPackages = with pkgs; [bluetuith]; # overskride
-
-      users.users.${username}.extraGroups = ["bluetooth"];
+      environment.systemPackages = with pkgs; [bluetuith];
     })
   ]);
 }

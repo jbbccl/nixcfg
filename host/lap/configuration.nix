@@ -28,6 +28,11 @@
     };
   };
 
+  programs.git.config.user = {
+    name = "jbbccl";
+    email = "184189677+jbbccl@users.noreply.github.com";
+  };
+
   modules = {
     lang.list = ["c-cpp" "javascript" "python" "rust" "go" "java"];
     services.ssh.enable = true;

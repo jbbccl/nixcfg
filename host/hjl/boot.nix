@@ -34,10 +34,5 @@
     }
   ];
 
-  zramSwap = {
-    enable = true;
-    priority = 10;
-  };
-
   hardware.deviceTree.enable = false;
 }

@@ -4,20 +4,14 @@
   pkgs,
   username,
   ...
-}: {
+}: let
+  cfg = config.modules.shells.fish;
+in {
   options.modules.shells.fish.enable = lib.mkEnableOption "fish shell";
 
-  config = lib.mkIf config.modules.shells.fish.enable {
+  config = lib.mkIf cfg.enable {
     users.defaultUserShell = pkgs.fish;
-
-    programs.fish = {
-      enable = true;
-      shellInit = ''
-        function nix-shell --wraps nix-shell
-        command nix-shell --command "exec fish" $argv
-        end
-      '';
-    };
+    programs.fish.enable = true;
 
     home-manager.users.${username} = {
       programs.fish = {

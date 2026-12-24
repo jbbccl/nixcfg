@@ -3,9 +3,9 @@
   lib,
   ...
 }: let
-  cfg = config.modules.virtual.appimage;
+  cfg = config.modules.virtual.portable;
 in {
-  options.modules.virtual.appimage.enable = lib.mkEnableOption "Flatpak & AppImage support";
+  options.modules.virtual.portable.enable = lib.mkEnableOption "Flatpak & AppImage support";
 
   config = lib.mkIf cfg.enable {
     services.flatpak.enable = true;

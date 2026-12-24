@@ -17,7 +17,7 @@
     };
     virtual = {
       nix-ld.enable = lib.mkDefault true;
-      appimage.enable = lib.mkDefault true;
+      portable.enable = lib.mkDefault true;
       container.enable = lib.mkDefault true;
       kvm.enable = lib.mkDefault true;
       waydroid.enable = lib.mkDefault true;
