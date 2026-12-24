@@ -19,6 +19,19 @@ function gc --description "Clean old Nix generations and report extra GC roots"
 	nix-collect-garbage $opt
 	and sudo nix-collect-garbage $opt; or return $status
 
+	set -l stale_builds (sudo find /nix/var/nix/builds -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)
+	if test (count $stale_builds) -gt 0
+		if contains -- --dry-run $opt
+			set -l builds_size (sudo du -sh /nix/var/nix/builds 2>/dev/null | cut -f1)
+			echo "would clean /nix/var/nix/builds/ ($builds_size)"
+		else if pgrep -G nixbld >/dev/null 2>&1
+			echo "skip /nix/var/nix/builds/ (active nix build detected)"
+		else
+			sudo find /nix/var/nix/builds -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+			and echo "cleaned /nix/var/nix/builds/"
+		end
+	end
+
 	set -l extra_roots
 	for link in /nix/var/nix/gcroots/auto/*
 		set -l target (readlink "$link")
