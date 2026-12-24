@@ -11,6 +11,9 @@ prepend_keymap = [
   # 预览栏全屏切换
   { on = "T", run = "plugin toggle-pane max-preview", desc = "Toggle maximize preview" },
 
+  # 设备挂载面板
+  { on = "M", run = "plugin mount", desc = "Mount manager" },
+
   # 常用目录直达
   { on = [ "g", "n" ], run = "cd /etc/nixos", desc = "Go /etc/nixos" },
   { on = [ "g", "t" ], run = "cd /tmp",       desc = "Go /tmp" },

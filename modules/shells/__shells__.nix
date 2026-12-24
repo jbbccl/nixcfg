@@ -32,6 +32,7 @@ in {
       btop
       jq
       openssl
+      netcat-gnu
     ];
 
     programs.bash = {

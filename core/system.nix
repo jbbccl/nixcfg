@@ -22,6 +22,11 @@
     "vm.watermark_scale_factor" = 125;
   };
 
+  # 限制 USB 块设备回写缓存为 16MB，避免大文件写入积压 GB 级脏页导致安全弹出卡死
+  services.udev.extraRules = ''
+    ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", SUBSYSTEMS=="usb", ATTR{bdi/max_bytes}="16777216", ATTR{bdi/strict_limit}="1"
+  '';
+
   services.earlyoom.enable = true;
   systemd.oomd.enable = false; # 已启用 earlyoom，避免双 OOM 守护进程重复且常驻预留 64M
 

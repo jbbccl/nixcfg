@@ -10,6 +10,8 @@ in {
   options.desktop.fileMgr.yazi.enable = lib.mkEnableOption "yazi terminal file manager";
 
   config = lib.mkIf cfg.enable {
+    services.udisks2.enable = true;
+
     environment.systemPackages = [
       (pkgs.yazi.override {_7zz = pkgs._7zz-rar;})
     ];
@@ -50,6 +52,7 @@ in {
           recursive = true;
           source = ./config;
         };
+        "yazi/plugins/mount.yazi".source = pkgs.yaziPlugins.mount;
         "yazi/plugins/smart-enter.yazi".source = pkgs.yaziPlugins.smart-enter;
         "yazi/plugins/toggle-pane.yazi".source = pkgs.yaziPlugins.toggle-pane;
       };
