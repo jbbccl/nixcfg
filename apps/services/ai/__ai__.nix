@@ -6,6 +6,8 @@
   ...
 }: let
   cfg = config.apps.services.ai;
+  skills = import ./skills.nix {inherit lib pkgs;};
+  anyCliAgent = cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable || cfg.codex.enable;
 
   apiEnv = pkgs.writeShellScriptBin "apienv" ''
     set -euo pipefail
@@ -38,14 +40,29 @@ in {
     ./codex/codex.nix
   ];
 
-  config = lib.mkIf (cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable || cfg.codex.enable) {
-    sops.secrets.api-key-env = {
-      sopsFile = config.secrets.path + "/api_keys.yaml";
-      owner = "${username}";
-      group = "users";
-      mode = "0400";
-    };
+  config = lib.mkMerge [
+    (lib.mkIf anyCliAgent {
+      sops.secrets.api-key-env = {
+        sopsFile = config.secrets.path + "/api_keys.yaml";
+        owner = "${username}";
+        group = "users";
+        mode = "0400";
+      };
 
-    environment.systemPackages = [apiEnv];
-  };
+      environment.systemPackages = [apiEnv];
+
+      # codex / opencode / pi 均原生读取 ~/.agents/skills，避免多目录重复加载
+      home-manager.users.${username}.home.file.".agents/skills" = {
+        source = skills;
+        recursive = true;
+      };
+    })
+
+    (lib.mkIf cfg.antigravity.enable {
+      home-manager.users.${username}.home.file.".gemini/config/skills" = {
+        source = skills;
+        recursive = true;
+      };
+    })
+  ];
 }
