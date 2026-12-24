@@ -14,6 +14,8 @@ in {
   ];
 
   config = lib.mkIf (cfg.fish.enable || cfg.zsh.enable) {
+    environment.sessionVariables.FZF_DEFAULT_OPTS = ''--height 60% --border --info=inline --prompt="➜ "'';
+
     home-manager.users.${username}.home.sessionPath = ["/home/${username}/.local/bin"];
 
     # ───── shell toolkits ─────────────────────────
@@ -33,7 +35,6 @@ in {
     ];
 
     programs.bash = {
-      blesh.enable = true;
       promptInit = ''
         if [ "''${TERM-}" != "dumb" ]; then
           if ((EUID == 0)); then
@@ -76,6 +77,8 @@ in {
           bind '"\e[1;5C": forward-word'
           bind '"\e[1;5D": backward-word'
         fi
+
+        command -v fzf >/dev/null 2>&1 && eval "$(fzf --bash)"
       '';
     };
   };

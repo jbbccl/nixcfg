@@ -30,6 +30,8 @@ if command -v dircolors >/dev/null 2>&1; then
   zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 fi
 
+command -v fzf >/dev/null 2>&1 && source <(fzf --zsh)
+
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#6e738d'
 VIRTUAL_ENV_DISABLE_PROMPT=1
 PROMPT=$'%F{%(#.blue.green)}┌──${VIRTUAL_ENV:+($(basename $VIRTUAL_ENV))─}(%B%F{%(#.red.blue)}%n㉿%m%b%F{%(#.blue.green)})-[%B%F{reset}%(6~.%-1~/…/%4~.%5~)%b%F{%(#.blue.green)}]\n└─%B%(#.%F{red}#.%F{blue}$)%b%F{reset} '

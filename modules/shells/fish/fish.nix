@@ -24,9 +24,6 @@ in {
         ];
 
         interactiveShellInit = ''
-          # 全局 fzf 默认选项
-          set -gx FZF_DEFAULT_OPTS '--height 60% --border --info=inline --prompt="➜ "'
-          # 配置 key bindings
           fzf_configure_bindings --directory=\ct --history=\cr --processes=\ck --variables=\cv
         '';
       };
