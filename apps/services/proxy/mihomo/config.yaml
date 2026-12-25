@@ -75,19 +75,23 @@ tun:
   stack: mixed
   mtu: 1500
   auto-route: true
-  auto-redirect: true
+  # 多网卡下 auto-redirect 的 prerouting 只放行主网卡网段，会劫持副网卡入站 TCP (如热点 LocalSend)
+  auto-redirect: false
   auto-detect-interface: true
   dns-hijack: ['any:53', 'tcp://any:53']
   # 排除 easytier 用户 (UID 850) 与虚拟网卡，避免 STUN/P2P 打洞被 TUN 改写 UDP 源端口
   exclude-uid: [850]
   exclude-interface: [easytier0]
-  # 排除 EasyTier 虚拟网段与 Cloudflare Tunnel 边缘，内网 DNS 也要经过劫持。
+  # 排除 EasyTier 虚拟网段、Cloudflare Tunnel 边缘以及局域网组播/广播 (LocalSend / mDNS)
   route-exclude-address:
     - 10.144.144.0/24
     - 198.41.192.0/24
     - 198.41.200.0/24
     - 2606:4700:a0::/123
     - 2606:4700:a8::/123
+    - 224.0.0.0/4
+    - 255.255.255.255/32
+    - ff00::/8
 
 dns:
   enable: true
