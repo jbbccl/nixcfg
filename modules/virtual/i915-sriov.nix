@@ -19,6 +19,12 @@
       hash = "sha256-5Vq2Lwp6EngTvyIxzft7LJvwe759fzMC0mmhpu5vP3Y=";
     };
 
+    # strongtz/i915-sriov-dkms#527: 禁止 VF GGTT 落入低端 mappable aperture (256 MiB)，避免 PF DPT pin 报 ENOSPC
+    postPatch = ''
+      substituteInPlace drivers/gpu/drm/i915/gt/iov/intel_iov_provisioning.c \
+        --replace-fail 'ggtt->pin_bias' 'max_t(u64, ggtt->pin_bias, ggtt->mappable_end)'
+    '';
+
     hardeningDisable = ["pic" "format"];
     nativeBuildInputs = kernel.moduleBuildDependencies;
 

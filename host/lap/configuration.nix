@@ -67,6 +67,7 @@
         # opencode.enable = true;
         # pi.enable = true;
       };
+      proxy.mihomo.dnsMode = "redir-host";
       k8s = {
         k3s.enable = true;
         kind.enable = true;

@@ -6,9 +6,20 @@
 }: let
   cfg = config.apps.services.proxy.mihomo;
   airports = import ../airports.nix {inherit config lib;};
-  template = builtins.readFile ./config.yaml;
+  template =
+    lib.replaceStrings
+    ["DNS_ENHANCED_MODE_PLACEHOLDER"]
+    [cfg.dnsMode]
+    (builtins.readFile ./config.yaml);
 in {
-  options.apps.services.proxy.mihomo.enable = lib.mkEnableOption "mihomo proxy, rm -rf /var/lib/private/mihomo/rules";
+  options.apps.services.proxy.mihomo = {
+    enable = lib.mkEnableOption "mihomo proxy, rm -rf /var/lib/private/mihomo/rules";
+    dnsMode = lib.mkOption {
+      type = lib.types.enum ["fake-ip" "redir-host"];
+      default = "fake-ip";
+      description = "DNS 解析模式 (fake-ip: 首开快/远端就近解析; redir-host: 纯真实 IP 减少副作用)";
+    };
+  };
 
   config = lib.mkIf cfg.enable {
     sops.secrets = airports.secrets;

@@ -14,7 +14,7 @@ in {
   ];
 
   config = lib.mkIf (cfg.fish.enable || cfg.zsh.enable) {
-    environment.sessionVariables.FZF_DEFAULT_OPTS = ''--height 60% --border --info=inline --prompt="➜ "'';
+    environment.sessionVariables.FZF_DEFAULT_OPTS = "--height 60% --border --info=inline --prompt='➜ '";
 
     home-manager.users.${username}.home.sessionPath = ["/home/${username}/.local/bin"];
 
