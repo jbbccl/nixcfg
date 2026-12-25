@@ -78,8 +78,12 @@ tun:
   auto-redirect: true
   auto-detect-interface: true
   dns-hijack: ['any:53', 'tcp://any:53']
-  # 只排除 Cloudflare Tunnel 边缘，内网 DNS 也要经过劫持。
+  # 排除 easytier 用户 (UID 850) 与虚拟网卡，避免 STUN/P2P 打洞被 TUN 改写 UDP 源端口
+  exclude-uid: [850]
+  exclude-interface: [easytier0]
+  # 排除 EasyTier 虚拟网段与 Cloudflare Tunnel 边缘，内网 DNS 也要经过劫持。
   route-exclude-address:
+    - 10.144.144.0/24
     - 198.41.192.0/24
     - 198.41.200.0/24
     - 2606:4700:a0::/123

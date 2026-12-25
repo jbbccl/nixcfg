@@ -7,6 +7,8 @@
   env = [config.sops.templates."easytier-env".path];
   entry = cfg.relayTunnel != null;
   hasPeerSecrets = cfg.peerSecrets != [];
+  # 固定 UID 供 mihomo tun.exclude-uid 绕过 TUN，保留原始 UDP 源端口以利 STUN/P2P 打洞
+  easytierUid = 850;
 in {
   options.apps.services.remote.private.easytier = {
     enable = lib.mkEnableOption "EasyTier 组网";
@@ -36,6 +38,13 @@ in {
     (lib.mkIf cfg.enable {
       boot.kernelModules = ["tun"];
 
+      users.users.easytier = {
+        isSystemUser = true;
+        uid = easytierUid;
+        group = "easytier";
+      };
+      users.groups.easytier.gid = easytierUid;
+
       # ─── secret ───────────────────────
       sops.secrets =
         {
@@ -63,10 +72,29 @@ in {
 
       # 原来的 network-online 会把 NetworkManager-wait-online 拖进 boot 关键链;
       # sops-install-secrets.service 在本机不存在(secrets 在 initrd 激活阶段写入)。
-      systemd.services = lib.genAttrs (["easytier-default"] ++ lib.optional entry "easytier-gw") (_: {
-        wants = lib.mkForce ["network.target" "nss-lookup.target"];
-        after = lib.mkForce ["network.target" "nss-lookup.target"];
-      });
+      systemd.services =
+        {
+          easytier-default = {
+            wants = lib.mkForce ["network.target" "nss-lookup.target"];
+            after = lib.mkForce ["network.target" "nss-lookup.target"];
+            serviceConfig = {
+              User = "easytier";
+              Group = "easytier";
+              AmbientCapabilities = ["CAP_NET_ADMIN" "CAP_NET_RAW"];
+              CapabilityBoundingSet = ["CAP_NET_ADMIN" "CAP_NET_RAW"];
+            };
+          };
+        }
+        // lib.optionalAttrs entry {
+          easytier-gw = {
+            wants = lib.mkForce ["network.target" "nss-lookup.target"];
+            after = lib.mkForce ["network.target" "nss-lookup.target"];
+            serviceConfig = {
+              User = "easytier";
+              Group = "easytier";
+            };
+          };
+        };
 
       # ─── instance ───────────────────────
       services.easytier = {
