@@ -211,7 +211,7 @@ When changing option names or defaults in core/, modules/, desktop/, apps/, or p
 - host/install-iso/configuration.nix
 - every host/*/configuration.nix
 
-After edits, prefer read-only checks first:
+After Nix module edits, prefer read-only checks first (skip `nix eval` for low-risk changes where it adds little value, such as non-Nix config files/assets like `.yaml`/`.toml`/`.fish`/`.zshrc`, docs, or comments — use lightweight syntax checks like `fish -n`/`zsh -n` if applicable):
 
 ```bash
 nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
