@@ -76,8 +76,8 @@
           easytier = {
             enable = true;
             ipv4 = "10.144.144.1/24";
-            # peers = ["wss://app.bigdogbarks.top"];
-            relayDomain = "app.bigdogbarks.top";
+            peerSecrets = ["easytier_peer_lap"];
+            relayTunnel = "sh-tunnel"; # 同步加密域名后改 "pc-tunnel"
           };
         };
       };

@@ -101,7 +101,6 @@ dns:
     - '*.home.arpa'
     - 'rule-set:private_domain,cn_domain,apple_cn,steam_cn,pt,trackers'
     - '+.eu.org'
-    - '+.bigdogbarks.top'
     - '+.argotunnel.com'
     # NTP / STUN / 系统连通性检测
     - '+.pool.ntp.org'

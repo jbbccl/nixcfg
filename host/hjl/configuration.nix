@@ -79,7 +79,7 @@
             enable = true;
             ipv4 = "10.144.144.3/24";
             peers = ["wss://app.bigdogbarks.top"];
-            # relayDomain = "app.bigdogbarks.top";
+            # peerSecrets = ["easytier_peer_pc" "easytier_peer_lap"];
           };
         };
       };

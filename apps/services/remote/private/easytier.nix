@@ -5,7 +5,8 @@
 }: let
   cfg = config.apps.services.remote.private.easytier;
   env = [config.sops.templates."easytier-env".path];
-  entry = cfg.relayDomain != null;
+  entry = cfg.relayTunnel != null;
+  hasPeerSecrets = cfg.peerSecrets != [];
 in {
   options.apps.services.remote.private.easytier = {
     enable = lib.mkEnableOption "EasyTier 组网";
@@ -17,12 +18,17 @@ in {
     peers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [];
-      description = "启动时连接的对端 (入口机自动指到本机 gw)";
+      description = "明文对端 URI 列表, 如公共服务器";
     };
-    relayDomain = lib.mkOption {
+    peerSecrets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = "token.yaml 中存放对端 URI (peer_example: wss://xxx.example.com) 的 key 值";
+    };
+    relayTunnel = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "入口机域名; 设置后额外起一个 gw 中继实例, 打洞才不会把 ws 入口当直连";
+      description = "入口机 Cloudflare Tunnel 名称 (如sh-tunnel); 设置后自动起 gw 并将隧道直转 127.0.0.1:11021";
     };
   };
 
@@ -31,12 +37,29 @@ in {
       boot.kernelModules = ["tun"];
 
       # ─── secret ───────────────────────
-      sops.secrets.easytier_network_name.sopsFile = config.secrets.path + "/token.yaml";
-      sops.secrets.easytier_network_secret.sopsFile = config.secrets.path + "/token.yaml";
-      sops.templates."easytier-env".content = ''
-        ET_NETWORK_NAME=${config.sops.placeholder.easytier_network_name}
-        ET_NETWORK_SECRET=${config.sops.placeholder.easytier_network_secret}
-      '';
+      sops.secrets =
+        {
+          easytier_network_name.sopsFile = config.secrets.path + "/token.yaml";
+          easytier_network_secret.sopsFile = config.secrets.path + "/token.yaml";
+        }
+        // lib.genAttrs cfg.peerSecrets (_: {
+          sopsFile = config.secrets.path + "/token.yaml";
+        });
+      sops.templates =
+        {
+          "easytier-env".content = ''
+            ET_NETWORK_NAME=${config.sops.placeholder.easytier_network_name}
+            ET_NETWORK_SECRET=${config.sops.placeholder.easytier_network_secret}
+          '';
+        }
+        // lib.optionalAttrs hasPeerSecrets {
+          "easytier-peers" = {
+            restartUnits = ["easytier-default.service"];
+            content = ''
+              ET_PEERS=${lib.concatMapStringsSep "," (name: config.sops.placeholder.${name}) cfg.peerSecrets}
+            '';
+          };
+        };
 
       # 原来的 network-online 会把 NetworkManager-wait-online 拖进 boot 关键链;
       # sops-install-secrets.service 在本机不存在(secrets 在 initrd 激活阶段写入)。
@@ -50,23 +73,22 @@ in {
         enable = true;
         instances =
           {
-            # 节点, 入口机 peers 指到本地 gw
+            # 节点, 入口机自动前置本地 gw, 加密对端通过 ET_PEERS 环境变量合并追加
             default = {
               settings = {
                 hostname = config.networking.hostName;
                 ipv4 = cfg.ipv4;
                 listeners = ["tcp://0.0.0.0:11010" "udp://0.0.0.0:11010"];
                 peers =
-                  if entry
-                  then ["tcp://127.0.0.1:11020" "udp://127.0.0.1:11020"]
-                  else cfg.peers;
+                  lib.optionals entry ["tcp://127.0.0.1:11020" "udp://127.0.0.1:11020"]
+                  ++ cfg.peers;
               };
               extraSettings.flags = {
                 dev_name = "easytier0";
                 need_p2p = true;
               };
               extraArgs = ["--bind-device" "false"];
-              environmentFiles = env;
+              environmentFiles = env ++ lib.optional hasPeerSecrets config.sops.templates."easytier-peers".path;
             };
           }
           // lib.optionalAttrs entry {
@@ -77,7 +99,7 @@ in {
                 listeners = ["tcp://127.0.0.1:11020" "udp://127.0.0.1:11020" "ws://127.0.0.1:11021"];
               };
               extraSettings.flags = {
-                no_tun = true; 
+                no_tun = true;
                 private_mode = true; # 只服务 env 中声明的网络
               };
               extraArgs = ["--rpc-portal" "127.0.0.1:15889"];
@@ -99,7 +121,8 @@ in {
     (lib.mkIf (cfg.enable && entry) {
       apps.services.remote.cloudflared = {
         enable = true;
-        ingress."${cfg.relayDomain}" = "http://127.0.0.1:11021";
+        tunnelName = cfg.relayTunnel;
+        default = "http://127.0.0.1:11021";
       };
     })
   ];

@@ -5,31 +5,47 @@
   ...
 }: let
   cfg = config.apps.services.remote.cloudflared;
-  unit = "cloudflared-tunnel-sh-tunnel";
+  unit = "cloudflared-tunnel-${cfg.tunnelName}";
+  secretName = "cloudflared-${cfg.tunnelName}";
   health = "${unit}-health";
   metricsAddr = "127.0.0.1:20241";
 in {
   options.apps.services.remote.cloudflared = {
     enable = lib.mkEnableOption "shared cloudflared tunnel";
 
+    tunnelName = lib.mkOption {
+      type = lib.types.str;
+      default = "sh-tunnel";
+      description = "Cloudflare Tunnel 名称 (对应 secrets 目录下的 cloudflared-<tunnelName>.json)";
+    };
+
     ingress = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = {};
       description = "cloudflared ingress rules: hostname -> origin URL";
     };
+
+    default = lib.mkOption {
+      type = lib.types.str;
+      default = "http_status:404";
+      description = "默认转发目标 (专用隐蔽隧道可直接指向本机服务，避免明文域名进 nix store)";
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    sops.secrets.cloudflared-sh-tunnel.sopsFile = config.secrets.path + "/token.yaml";
+    sops.secrets.${secretName} = {
+      sopsFile = config.secrets.path + "/${secretName}.json";
+      format = "json";
+      key = "";
+    };
 
     services.cloudflared = {
       enable = true;
-      tunnels."sh-tunnel" = {
-        credentialsFile = config.sops.secrets.cloudflared-sh-tunnel.path;
+      tunnels.${cfg.tunnelName} = {
+        credentialsFile = config.sops.secrets.${secretName}.path;
         # 直连优先用 QUIC(UDP 7844), 不行再退 HTTP/2(TCP 7844):
         protocol = "auto";
-        inherit (cfg) ingress;
-        default = "http_status:404";
+        inherit (cfg) ingress default;
       };
     };
 
