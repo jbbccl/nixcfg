@@ -13,6 +13,10 @@ in {
   config = lib.mkIf cfg.enable {
     security.allowUserNamespaces = true;
 
+    environment.etc."codex/config.toml".text = ''
+      model_context_window = 872000
+    '';
+
     home-manager.users.${username}.home.packages = [
       codexWrapped
     ];
