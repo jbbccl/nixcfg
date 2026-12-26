@@ -74,6 +74,8 @@ tun:
   device: Meta
   stack: mixed
   mtu: 1500
+  iproute2-table-index: TUN_TABLE_PLACEHOLDER
+  iproute2-rule-index: TUN_RULE_PLACEHOLDER
   auto-route: true
   # 多网卡下 auto-redirect 的 prerouting 只放行主网卡网段，会劫持副网卡入站 TCP (如热点 LocalSend)
   auto-redirect: false
