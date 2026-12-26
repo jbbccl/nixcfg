@@ -1,3 +1,5 @@
+require("gvfs"):setup({})
+
 local last_url, last_time = nil, 0
 
 function Current:click(event, up)

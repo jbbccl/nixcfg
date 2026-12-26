@@ -4,15 +4,32 @@ prepend_keymap = [
   { on = "<C-k>", run = "arrow -5", desc = "Up 5 lines" },
   { on = "<C-j>", run = "arrow 5",  desc = "Down 5 lines" },
 
-  # 目录直接进入，文件直接打开
-  { on = "l",       run = "plugin smart-enter", desc = "Enter dir or open file" },
-  { on = "<Right>", run = "plugin smart-enter", desc = "Enter dir or open file" },
+  # h/<Left> 逻辑上一级（软链接/挂载压缩包按逻辑路径回退），H 物理上一级（解析真实路径父目录）
+  { on = "h",      run = "plugin fuse-archive leave",      desc = "Leave to logical parent directory" },
+  { on = "<Left>", run = "plugin fuse-archive leave",      desc = "Leave to logical parent directory" },
+  { on = "H",      run = "plugin fuse-archive leave-real", desc = "Leave to physical parent directory" },
+
+  # 历史后退/前进（避开默认切标签页的 [ / ]）
+  { on = "<", run = "back",    desc = "Go back to previous directory" },
+  { on = ">", run = "forward", desc = "Go forward to next directory" },
+
+  # 目录进入，压缩包只读挂载，普通文件不响应（打开/解压用 Enter 或 o/O）
+  { on = "l",       run = "plugin fuse-archive enter",   desc = "Enter dir or mount archive" },
+  { on = "<Right>", run = "plugin fuse-archive enter",   desc = "Enter dir or mount archive" },
+  { on = "U",       run = "plugin fuse-archive unmount", desc = "Unmount archive" },
 
   # 预览栏全屏切换
   { on = "T", run = "plugin toggle-pane max-preview", desc = "Toggle maximize preview" },
 
-  # 设备挂载面板
-  { on = "M", run = "plugin mount", desc = "Mount manager" },
+  # 挂载管理（gvfs 物理盘/远程 + fuse-archive 压缩包列表）
+  { on = [ "M", "m" ], run = "plugin gvfs -- select-then-mount --jump",   desc = "Mount device and jump" },
+  { on = [ "M", "u" ], run = "plugin gvfs -- select-then-unmount",        desc = "Unmount device" },
+  { on = [ "M", "e" ], run = "plugin gvfs -- select-then-unmount --eject", desc = "Unmount and eject drive" },
+  { on = [ "M", "j" ], run = "plugin gvfs -- jump-to-device",             desc = "Jump to mounted device" },
+  { on = [ "M", "n" ], run = "plugin gvfs -- add-mount",                  desc = "Add remote mount" },
+  { on = [ "M", "c" ], run = "plugin gvfs -- edit-mount",                 desc = "Edit remote mount" },
+  { on = [ "M", "r" ], run = "plugin gvfs -- remove-mount",               desc = "Remove remote mount" },
+  { on = [ "M", "a" ], run = "plugin fuse-archive list",                  desc = "Mounted/mounting archives" },
 
   # 常用目录直达
   { on = [ "g", "n" ], run = "cd /etc/nixos", desc = "Go /etc/nixos" },

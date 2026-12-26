@@ -23,6 +23,7 @@ in {
       bubblewrap
       mariadb.client
       freerdp
+      aria2
     ];
   };
 }

@@ -10,10 +10,14 @@ in {
   options.desktop.fileMgr.yazi.enable = lib.mkEnableOption "yazi terminal file manager";
 
   config = lib.mkIf cfg.enable {
-    services.udisks2.enable = true;
+    services.gvfs.enable = true;
+    programs.fuse.enable = true;
 
     environment.systemPackages = [
       (pkgs.yazi.override {_7zz = pkgs._7zz-rar;})
+      pkgs.fuse-archive
+      pkgs.ratarmount
+      pkgs.glib.bin
     ];
 
     programs.fish.shellInit = ''
@@ -52,8 +56,7 @@ in {
           recursive = true;
           source = ./config;
         };
-        "yazi/plugins/mount.yazi".source = pkgs.yaziPlugins.mount;
-        "yazi/plugins/smart-enter.yazi".source = pkgs.yaziPlugins.smart-enter;
+        "yazi/plugins/gvfs.yazi".source = pkgs.yaziPlugins.gvfs;
         "yazi/plugins/toggle-pane.yazi".source = pkgs.yaziPlugins.toggle-pane;
       };
     };
