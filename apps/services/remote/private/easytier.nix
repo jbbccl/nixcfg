@@ -25,7 +25,7 @@ in {
     peerSecrets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [];
-      description = "token.yaml 中存放对端 URI (peer_example: wss://xxx.example.com) 的 key 值";
+      description = "secrets.yaml 中 easytier 下的对端 key 名 (如 peer_lap)";
     };
     relayTunnel = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -48,24 +48,24 @@ in {
       # ─── secret ───────────────────────
       sops.secrets =
         {
-          easytier_network_name.sopsFile = config.secrets.path + "/token.yaml";
-          easytier_network_secret.sopsFile = config.secrets.path + "/token.yaml";
+          "easytier/network_name".sopsFile = config.secrets.path + "/secrets.yaml";
+          "easytier/network_secret".sopsFile = config.secrets.path + "/secrets.yaml";
         }
-        // lib.genAttrs cfg.peerSecrets (_: {
-          sopsFile = config.secrets.path + "/token.yaml";
+        // lib.genAttrs (map (name: "easytier/${name}") cfg.peerSecrets) (_: {
+          sopsFile = config.secrets.path + "/secrets.yaml";
         });
       sops.templates =
         {
           "easytier-env".content = ''
-            ET_NETWORK_NAME=${config.sops.placeholder.easytier_network_name}
-            ET_NETWORK_SECRET=${config.sops.placeholder.easytier_network_secret}
+            ET_NETWORK_NAME=${config.sops.placeholder."easytier/network_name"}
+            ET_NETWORK_SECRET=${config.sops.placeholder."easytier/network_secret"}
           '';
         }
         // lib.optionalAttrs hasPeerSecrets {
           "easytier-peers" = {
             restartUnits = ["easytier-default.service"];
             content = ''
-              ET_PEERS=${lib.concatMapStringsSep "," (name: config.sops.placeholder.${name}) cfg.peerSecrets}
+              ET_PEERS=${lib.concatMapStringsSep "," (name: config.sops.placeholder."easytier/${name}") cfg.peerSecrets}
             '';
           };
         };

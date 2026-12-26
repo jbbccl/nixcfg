@@ -43,8 +43,10 @@ in {
   config = lib.mkMerge [
     (lib.mkIf anyCliAgent {
       sops.secrets.api-key-env = {
-        sopsFile = config.secrets.path + "/api_keys.yaml";
-        owner = "${username}";
+        sopsFile = config.secrets.path + "/api_keys.env";
+        format = "dotenv";
+        key = "";
+        owner = username;
         group = "users";
         mode = "0400";
       };

@@ -9,7 +9,9 @@
 
   config = lib.mkIf config.modules.services.ssh.enable {
     sops.secrets.github = {
-      sopsFile = config.secrets.path + "/ssh_keys.yaml";
+      sopsFile = config.secrets.path + "/ssh_github.key";
+      format = "binary";
+      key = "";
       mode = "0600";
       owner = username;
       group = "users";

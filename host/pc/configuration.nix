@@ -76,7 +76,7 @@
           easytier = {
             enable = true;
             ipv4 = "10.144.144.1/24";
-            peerSecrets = ["easytier_peer_lap"];
+            peerSecrets = ["peer_lap"];
             relayTunnel = "sh-tunnel"; # 同步加密域名后改 "pc-tunnel"
           };
         };

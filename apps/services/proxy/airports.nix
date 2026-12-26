@@ -2,17 +2,17 @@
   config,
   lib,
 }: let
-  names = ["airport01URL" "airport02URL" "airport03URL" "airport04URL"];
-  toPlaceholder = name:
-    lib.replaceStrings ["URL"] ["_URL"] (lib.toUpper name) + "_PLACEHOLDER";
+  ids = ["01" "02"];
+  toSecret = id: "airports/${id}";
+  toPlaceholder = id: "AIRPORT${id}_URL_PLACEHOLDER";
 in {
-  secrets = lib.genAttrs names (_: {
-    sopsFile = config.secrets.path + "/token.yaml";
+  secrets = lib.genAttrs (map toSecret ids) (_: {
+    sopsFile = config.secrets.path + "/secrets.yaml";
   });
 
   substitute = template:
     lib.replaceStrings
-    (map toPlaceholder names)
-    (map (name: config.sops.placeholder.${name}) names)
+    (map toPlaceholder ids)
+    (map (id: config.sops.placeholder.${toSecret id}) ids)
     template;
 }
