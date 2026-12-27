@@ -6,6 +6,7 @@
   ...
 }: let
   cfg = config.desktop.winMgr.niri;
+  fileManager = lib.concatMapStringsSep " " builtins.toJSON (import ../file-manager.nix config.desktop);
   mkKdlBlocks = name: mkLines: attrs:
     builtins.concatStringsSep "\n" (
       lib.mapAttrsToList (
@@ -43,6 +44,16 @@ in {
         force = true;
         recursive = true;
         source = ./config;
+      };
+      "niri/apps.kdl" = {
+        force = true;
+        text =
+          lib.optionalString (config.desktop.shell.wall.waypaper.enable or false) ''
+            spawn-at-startup "waypaper" "--restore"
+          ''
+          + lib.optionalString (fileManager != "") ''
+            binds { Mod+E hotkey-overlay-title="Open explore" { spawn ${fileManager}; }; }
+          '';
       };
       "niri/output.kdl" = {
         text = mkNiriOutputKdl config.core.host.monitors;

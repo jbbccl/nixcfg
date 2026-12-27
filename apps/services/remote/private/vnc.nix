@@ -8,11 +8,12 @@
   cfg = config.apps.services.remote.private.vnc;
   etEnable = lib.attrByPath ["apps" "services" "remote" "private" "easytier" "enable"] false config;
   etCidr = lib.attrByPath ["apps" "services" "remote" "private" "easytier" "ipv4"] null config;
+  useEasyTier = etEnable && etCidr != null;
   # easytier.ipv4 是 CIDR (10.144.144.1/24)，--listen 只要裸地址
   etIp =
-    if (!etEnable) || etCidr == null
-    then "127.0.0.1"
-    else lib.head (lib.splitString "/" etCidr);
+    if useEasyTier
+    then lib.head (lib.splitString "/" etCidr)
+    else "127.0.0.1";
 in {
   options.apps.services.remote.private.vnc = {
     enable = lib.mkEnableOption "wayvnc + novnc";
@@ -36,6 +37,10 @@ in {
     }
 
     (lib.mkIf cfg.auto {
+      networking.firewall.interfaces = lib.mkIf useEasyTier {
+        ${config.services.easytier.instances.default.extraSettings.flags.dev_name}.allowedTCPPorts = [6080];
+      };
+
       systemd.user.services.wayvnc = {
         description = "WayVNC (127.0.0.1:5900)";
         wantedBy = ["graphical-session.target"];
@@ -55,7 +60,7 @@ in {
       systemd.services.novnc = {
         description = "noVNC proxy ${etIp}:6080 -> 127.0.0.1:5900";
         wantedBy = ["multi-user.target"];
-        after = ["network.target" "easytier-default.service"];
+        after = ["network.target"] ++ lib.optional useEasyTier "easytier-default.service";
         path = [pkgs.procps];
         serviceConfig = {
           ExecStart = "${lib.getExe pkgs.novnc} --vnc 127.0.0.1:5900 --listen ${etIp}:6080";

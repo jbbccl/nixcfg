@@ -1,15 +1,9 @@
-{
-  config,
-  lib,
-  pkgs,
-  username,
-  ...
-}: {
+{lib, ...}: {
   imports = [
     ./packages.nix
     ./localsend.nix
     ./typst.nix
-    ./vm-managers.nix
+    (lib.mkRenamedOptionModule ["apps" "toolkits" "vm-managers" "enable"] ["programs" "virt-manager" "enable"])
     ./disk.nix
     ./safeeyes.nix
   ];

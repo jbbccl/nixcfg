@@ -55,10 +55,18 @@
   in {
     lib.mkSystem = mkSystem;
 
+    checks.${system}.features = import ./host/checks.nix self;
+
+    apps.${system}.matrix = import ./host/matrix.nix {
+      pkgs = nixpkgs.legacyPackages.${system};
+      hosts = self.nixosConfigurations;
+    };
+
     nixosModules = {
       common = ./host/common.nix;
       lite = ./profile/lite.nix;
       daily = ./profile/daily.nix;
+      dev = ./profile/dev.nix;
       allin = ./profile/allin.nix;
     };
 

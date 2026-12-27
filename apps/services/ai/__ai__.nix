@@ -40,8 +40,15 @@ in {
     ./codex/codex.nix
   ];
 
+  options.apps.services.ai.apiKeyEnv.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = anyCliAgent;
+    defaultText = lib.literalExpression "anyCliAgent";
+    description = "为启用的 AI CLI 提供 SOPS API 密钥和 apienv";
+  };
+
   config = lib.mkMerge [
-    (lib.mkIf anyCliAgent {
+    (lib.mkIf (anyCliAgent && cfg.apiKeyEnv.enable) {
       sops.secrets.api-key-env = {
         sopsFile = config.secrets.path + "/api_keys.env";
         format = "dotenv";
@@ -52,7 +59,9 @@ in {
       };
 
       environment.systemPackages = [apiEnv];
+    })
 
+    (lib.mkIf anyCliAgent {
       # codex / opencode / pi 均原生读取 ~/.agents/skills，避免多目录重复加载
       home-manager.users.${username}.home.file.".agents/skills" = {
         source = skills;

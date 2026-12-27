@@ -11,7 +11,7 @@ environment {
 // spawn-sh-at-startup "waybar -c ~/.config/waybar/config-niri.jsonc -s ~/.config/waybar/style.css"
 spawn-at-startup "noctalia"//-shell"
 
-spawn-at-startup "waypaper" "--restore"
+include "./apps.kdl"
 
 //spawn-at-startup "nm-applet"
 

@@ -1,12 +1,13 @@
-# https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
 {...}: {
   imports = [
     ./hardware-configuration.nix
     ./driver.nix
     ./boot.nix
     ../common.nix
+    ../private-ports.nix
     ../../profile/lite.nix
     ../../profile/daily.nix
+    ../../profile/dev.nix
   ];
 
   services.logind.settings.Login = {
@@ -34,66 +35,39 @@
   };
 
   modules = {
-    lang.list = ["c-cpp" "javascript" "python" "rust" "go" "java"];
     services.ssh.enable = true;
-    shells.zsh.enable = true;
     virtual = {
-      container.enable = true;
       kvm.enable = true;
       waydroid.enable = true;
       i915-sriov.enable = true;
     };
   };
 
-  desktop = {
-    # winMgr.niri.mouseAccelSpeed = -0.2;
-    editor = {
-      vscodium.enable = true;
-      zed.enable = true;
-    };
-  };
+  programs.virt-manager.enable = true;
 
   apps = {
-    toolkits = {
-      safeeyes.enable = true;
-      vm-managers.enable = true;
-    };
+    toolkits.safeeyes.enable = true;
 
     services = {
       ai = {
         antigravity.enable = true;
         codex.enable = true;
         dsh.enable = true;
-        # opencode.enable = true;
-        # pi.enable = true;
       };
       proxy.mihomo.dnsMode = "redir-host";
       k8s = {
         k3s.enable = true;
         kind.enable = true;
       };
-      remote = {
-        # cloudflared = {
-        #   enable = true;
-        #   ingress = {};
-        # };
-        private = {
-          vnc = {
-            enable = true;
-            # auto = true;
-          };
-          streaming = {
-            enable = true;
-            moonlight = true;
-            # sunshine = true;
-          };
-          easytier = {
-            enable = true;
-            ipv4 = "10.144.144.2/24";
-            peers = ["wss://app.bigdogbarks.top"];
-            peerSecrets = ["peer_pc"];
-            relayTunnel = "lap-tunnel";
-          };
+      remote.private = {
+        vnc.enable = true;
+        streaming.moonlight = true;
+        easytier = {
+          enable = true;
+          ipv4 = "10.144.144.2/24";
+          peers = ["wss://app.bigdogbarks.top"];
+          peerSecrets = ["peer_pc"];
+          relayTunnel = "lap-tunnel";
         };
       };
     };
@@ -110,9 +84,6 @@
     game = {
       wine.enable = true;
       hmcl.enable = true;
-      # steam.enable = true;
-      # linuwowo.enable = true;
-      # gamepad.enable = true;
     };
   };
 }

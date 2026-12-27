@@ -154,10 +154,6 @@ in {
       networking.firewall = {
         allowedUDPPorts = [11010];
         allowedTCPPorts = [11010];
-        interfaces.${devName} = {
-          allowedTCPPorts = [6080 25565]; # novnc
-          allowedUDPPorts = [25565];
-        };
       };
     })
 

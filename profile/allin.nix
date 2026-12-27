@@ -1,4 +1,6 @@
 {lib, ...}: {
+  programs.virt-manager.enable = lib.mkDefault true;
+
   modules = {
     lang.list = lib.mkDefault ["c-cpp" "javascript" "python" "rust" "go" "java"];
     services = {
@@ -70,7 +72,6 @@
       packages.enable = lib.mkDefault true;
       safeeyes.enable = lib.mkDefault true;
       typst.enable = lib.mkDefault true;
-      vm-managers.enable = lib.mkDefault true;
     };
 
     services = {
@@ -94,7 +95,6 @@
             auto = lib.mkDefault true;
           };
           streaming = {
-            enable = lib.mkDefault true;
             sunshine = lib.mkDefault true;
             moonlight = lib.mkDefault true;
           };

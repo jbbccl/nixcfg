@@ -6,8 +6,6 @@
 {
   self,
   inputs,
-  username,
-  lib,
   pkgs,
   ...
 }: {
@@ -22,16 +20,11 @@
 
   core.user.username = "nixos";
 
-  # ISO 用户是 nixos, 默认路径 secrets/nixos 不存在会让 sops 断言失败;
-  # 指向 e 的目录即可构建, 运行时没有私钥, 解密失败可忽略。
-  secrets.path = "${self}/secrets/e";
-
-  # ISO 无 age key: sops 渲染报 failed unit 但不影响运行, opencode 用免费额度应急
+  apps.services.ai.apiKeyEnv.enable = false;
   apps.services.ai.opencode.enable = true;
   apps.toolkits.disk.enable = true;
 
   environment.systemPackages = with pkgs; [
-    kdePackages.partitionmanager
     (import inputs.nixpkgs-stable {
       system = pkgs.stdenv.hostPlatform.system;
       config.allowUnfree = true;

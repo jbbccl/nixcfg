@@ -22,7 +22,7 @@
         "rust"
       ]);
       default = [];
-      description = "programming languages toolchains";
+      description = "Default language toolchains for compatibility. Individual enable options take precedence.";
     };
   };
 }

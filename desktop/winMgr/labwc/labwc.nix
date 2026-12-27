@@ -6,6 +6,7 @@
   ...
 }: let
   cfg = config.desktop.winMgr.labwc;
+  fileManager = lib.concatStringsSep " " (import ../file-manager.nix config.desktop);
   outputs = config.core.host.monitors;
 
   wlrRandrArgs = lib.concatStringsSep " " (
@@ -33,6 +34,8 @@
     ''
     + ''
       noctalia >/dev/null 2>&1 &
+    ''
+    + lib.optionalString (config.desktop.shell.wall.waypaper.enable or false) ''
       waypaper --restore >/dev/null 2>&1 &
     '';
 in {
@@ -49,7 +52,9 @@ in {
       xdg.configFile = {
         "labwc/rc.xml" = {
           force = true;
-          source = ./config/rc.xml;
+          text = builtins.replaceStrings ["<!-- @fileManagerBinding@ -->"] [
+            (lib.optionalString (fileManager != "") ''<keybind key="W-e"><action name="Execute" command="${fileManager}"/></keybind>'')
+          ] (builtins.readFile ./config/rc.xml);
         };
         "labwc/autostart" = {
           force = true;

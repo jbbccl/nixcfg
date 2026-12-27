@@ -4,18 +4,25 @@
   lib,
   username,
   ...
-}:
-lib.mkIf (builtins.elem "javascript" config.modules.lang.list) {
-  home-manager.users.${username} = {
-    home.packages = with pkgs; [
-      nodejs
-      pnpm
-      bun
-    ];
+}: let
+  cfg = config.modules.lang.javascript;
+in {
+  options.modules.lang.javascript.enable = lib.mkEnableOption "the JavaScript toolchain" // {
+    default = builtins.elem "javascript" config.modules.lang.list;
+  };
 
-    home.sessionVariables = {
-      PNPM_HOME = "/home/${username}/.local/share/pnpm";
+  config = lib.mkIf cfg.enable {
+    home-manager.users.${username} = {
+      home.packages = with pkgs; [
+        nodejs
+        pnpm
+        bun
+      ];
+
+      home.sessionVariables = {
+        PNPM_HOME = "/home/${username}/.local/share/pnpm";
+      };
+      home.sessionPath = ["/home/${username}/.local/share/pnpm"];
     };
-    home.sessionPath = ["/home/${username}/.local/share/pnpm"];
   };
 }

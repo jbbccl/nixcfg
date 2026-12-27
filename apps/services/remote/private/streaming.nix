@@ -8,8 +8,13 @@
   sunshineTCP = [ 47984 47989 47990 48010 ];
   sunshineUDP = [ 47998 47999 48000 48002 48010 ];
 in {
-  options.apps.services.remote.private.streaming.enable =
-    lib.mkEnableOption "串流";
+  options.apps.services.remote.private.streaming.enable = lib.mkOption {
+    type = lib.types.bool;
+    visible = false;
+    default = cfg.sunshine || cfg.moonlight;
+    defaultText = lib.literalExpression "cfg.sunshine || cfg.moonlight";
+    description = "兼容旧配置，显式设为 false 可关闭所有串流功能";
+  };
   options.apps.services.remote.private.streaming.sunshine =
     lib.mkEnableOption "sunshine";
   options.apps.services.remote.private.streaming.moonlight =

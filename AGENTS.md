@@ -84,21 +84,22 @@ nixcfg/
 └── secrets/
 ```
 
-flake.nix is the root. It wires sharedModules (home-manager, sops-nix), exposes inputs.nixpkgs-stable (nixos-26.05) as a fallback when an unstable package fails to build, and exports `lib.mkSystem` plus `nixosModules.{common, lite, daily, allin}` for external downstream host flakes.
+flake.nix is the root. It wires sharedModules (home-manager, sops-nix), exposes inputs.nixpkgs-stable (nixos-26.05) as a fallback when an unstable package fails to build, and exports `lib.mkSystem` plus `nixosModules.{common, lite, daily, dev, allin}` for external downstream host flakes.
 
 Shared host presets live under `profile/` using `lib.mkDefault`. Profile files are standalone and must not import one another.
 - `host/common.nix`: host-layer capability registration (core, modules, desktop, apps, secrets)
 - `profile/lite.nix`: minimal CLI + desktop base (`xkb`, `fish`, `git`, `audio`, `theme`, greeter, niri, noctalia, kitty, neovim, yazi, brave)
 - `profile/daily.nix`: daily-driver additions (bluetooth, kmscon, nix-ld, portable, labwc, waypaper, fcitx5/rime, thunar, vscodium/zed, gwenview, mpv, disk, packages, localsend, typst, mihomo)
-- `profile/allin.nix`: standalone preset that explicitly enables every feature switch
+- `profile/dev.nix`: independent language switches, Zsh and container defaults
+- `profile/allin.nix`: full preset using the legacy language list for downstream compatibility
 
-All variable per-host features (languages, editors, virtualization, AI, k8s, pentest, games, remote) are toggled directly in each `host/<name>/configuration.nix`.
+Keep exceptions in `host/<name>/configuration.nix`. The three daily hosts import `host/private-ports.nix` for manual services on EasyTier. Inspect evaluated switches with `nix run .#matrix` and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
 
 There are four targets, all x86_64-linux:
 
-- lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily`); enables `modules.virtual.i915-sriov`, full dev/ops/sec, and safeeyes
-- pc: desktop, host/pc/configuration.nix (`common` + `lite` + `daily`); enables dev, sunshine, EasyTier relay, linuwowo/gamepad/steam; disables upower
-- hjl: separate-user host, host/hjl/configuration.nix (`common` + `lite` + `daily`); username = "hjl" and secrets/hjl
+- lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily` + `dev`); enables `modules.virtual.i915-sriov`, full dev/ops/sec, and safeeyes
+- pc: desktop, host/pc/configuration.nix (`common` + `lite` + `daily` + `dev`); enables dev, sunshine, EasyTier relay, linuwowo/gamepad/steam; disables upower
+- hjl: separate-user host, host/hjl/configuration.nix (`common` + `lite` + `daily` + `dev`); username = "hjl" and secrets/hjl
 - install-iso: offline installer image, host/install-iso/configuration.nix (`common` + `lite`); intentionally sets home-manager.startAsUserService = false so environment.d is ready
 
 # Layering
@@ -110,10 +111,10 @@ Removing any non-root node must leave the rest of the system able to evaluate an
 - Layer 1, modules/: system extensions (lang/, services/, shells/, virtual/)
 - Layer 2, desktop/: desktop stack (base/, dispMgr/, winMgr/, shell/, input/, term/, fileMgr/, browser/, editor/, media/)
 - Layer 3, apps/: user applications (services/, toolkits/, pentest/, game/)
-- Layer 4, profile/: shared presets (`lite`, `daily`, `allin`)
+- Layer 4, profile/: shared presets (`lite`, `daily`, `dev`, `allin`)
 - Layer 5, host/: shared capability registration (`common.nix`) and per-host configurations
 
-Upper layers may override lower-layer options. Example: host/hjl/configuration.nix uses lib.mkForce "" on services.xserver.xkb.options.
+Upper layers may override lower-layer options. Example: host/hjl/configuration.nix sets services.xserver.xkb.options = "" to override the XKB default.
 If the upper layer is removed, the lower layer must degrade to a valid default without errors.
 
 Home Manager config is written in place through home-manager.users.${username} inside feature modules.
@@ -126,8 +127,8 @@ Do not create a parallel Home Manager directory tree.
 
 Files named `__<name>__.nix` are pure aggregators (and optional shared-resource providers).
 They list explicit `imports` and do not expose parent `.enable` toggles or turn on leaf features by default.
-When a parent `__<name>__.nix` provides shared resources (such as `sops.secrets.api-key-env` in `apps/services/ai/__ai__.nix` or `winMgr/base/__base__.nix`), activate them automatically via `lib.mkIf` whenever any dependent child module is enabled.
-Default feature sets belong in `profile/{lite,daily,allin}.nix` with `lib.mkDefault`, not in `__<name>__.nix`. Profile presets stay flat: no profile imports another profile.
+When a parent `__<name>__.nix` provides shared resources (such as shared skills in `apps/services/ai/__ai__.nix` or session services in `winMgr/base/__base__.nix`), activate them automatically via `lib.mkIf` whenever any dependent child module is enabled.
+Default feature sets belong in `profile/{lite,daily,dev,allin}.nix` with `lib.mkDefault`, not in `__<name>__.nix`. Profile presets stay flat: no profile imports another profile.
 
 Non-Nix assets used by a module (dotfiles, scripts, patches) must live next to that module, or in a subdirectory of it, and be referenced with relative paths such as ./.
 Do not dump shared assets at the repository root.
@@ -167,7 +168,7 @@ Mutual exclusion, such as display managers, is enforced by host configuration.
 
 Historical interfaces that still exist and must not be broken:
 
-- modules.lang.list in modules/lang/__lang__.nix
+- modules.lang.list in modules/lang/__lang__.nix provides defaults for modules.lang.<name>.enable
 - desktop.base.theme in desktop/base/__base__.nix
 - desktop.browser.default in desktop/browser/__browser__.nix
 
@@ -189,8 +190,7 @@ To add a host:
 3. Keep all host-specific differences under host/<new-host>/
 
 secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}".
-If a host or image uses a username without a matching secrets directory, for example install-iso with "nixos", or lives in an external downstream flake, you must override `secrets.path` (e.g. `"${self}/secrets/e"` in-repo or `./secrets` downstream).
-Otherwise evaluation or activation will fail.
+Hosts consuming secrets from another directory must set `secrets.path` (e.g. `./secrets` downstream). The ISO disables `apps.services.ai.apiKeyEnv.enable` and needs no personal secrets directory.
 
 desktop.winMgr may enable multiple window managers at once.
 Each WM's xdg.portal dependencies must live inside its own mkIf cfg.enable block.
@@ -206,8 +206,8 @@ Prefer the smallest change that works.
 If one variable can carry the intent, do not spread the change.
 Deletion and simplification are unrestricted, but clean up dead imports and stale defaults at the same time.
 
-When changing option names or defaults in core/, modules/, desktop/, apps/, or profile/{lite,daily,allin}.nix, also check:
-- profile/{lite,daily,allin}.nix
+When changing option names or defaults in core/, modules/, desktop/, apps/, or profile/{lite,daily,dev,allin}.nix, also check:
+- profile/{lite,daily,dev,allin}.nix
 - host/install-iso/configuration.nix
 - every host/*/configuration.nix
 
@@ -228,6 +228,6 @@ Before finishing a change, confirm:
 - the module sits in the correct layer and does not create reverse dependencies
 - leaf modules declare options.<ns>.<name>.enable and wrap config with lib.mkIf cfg.enable
 - option paths match file paths and are imported from the parent `__<name>__.nix`
-- shared defaults use `lib.mkDefault` in `profile/{lite,daily,allin}.nix` rather than `__<name>__.nix`
+- shared defaults use `lib.mkDefault` in `profile/{lite,daily,dev,allin}.nix` rather than `__<name>__.nix`
 - new files were git added so Flakes can see them
 - structural changes were reflected in this file and README.md
