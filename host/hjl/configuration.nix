@@ -50,7 +50,7 @@
 
     services = {
       ai = {
-        # antigravity.enable = true;
+        antigravity.enable = true;
         codex.enable = true;
         dsh.enable = true;
         # opencode.enable = true;

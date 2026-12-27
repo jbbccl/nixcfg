@@ -70,7 +70,9 @@ tun:
   enable: true
   device: Meta
   stack: mixed
-  mtu: 1500
+  mtu: 9000
+  gso: true
+  gso-max-size: 65536
   auto-route: true
   # 多网卡下 auto-redirect 的 prerouting 只放行主网卡网段，会劫持副网卡入站 TCP (如热点 LocalSend)
   auto-redirect: false
