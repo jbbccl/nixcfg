@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }: let
@@ -33,6 +34,15 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    apps.services = lib.optionalAttrs (options ? apps.services.proxy.mihomo.tun) {
+      proxy.mihomo.tun.routeExcludeAddress = [
+        "198.41.192.0/24"
+        "198.41.200.0/24"
+        "2606:4700:a0::/123"
+        "2606:4700:a8::/123"
+      ];
+    };
+
     sops.secrets.${secretName} = {
       sopsFile = config.secrets.path + "/${secretName}.json";
       format = "json";

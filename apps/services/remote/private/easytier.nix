@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   ...
 }: let
   cfg = config.apps.services.remote.private.easytier;
@@ -9,6 +10,8 @@
   hasPeerSecrets = cfg.peerSecrets != [];
   # 固定 UID 供 mihomo tun.exclude-uid 绕过 TUN，保留原始 UDP 源端口以利 STUN/P2P 打洞
   easytierUid = 850;
+  instance = config.services.easytier.instances.default;
+  devName = instance.extraSettings.flags.dev_name;
 in {
   options.apps.services.remote.private.easytier = {
     enable = lib.mkEnableOption "EasyTier 组网";
@@ -44,6 +47,14 @@ in {
         group = "easytier";
       };
       users.groups.easytier.gid = easytierUid;
+
+      apps.services = lib.optionalAttrs (options ? apps.services.proxy.mihomo.tun) {
+        proxy.mihomo.tun = {
+          excludeUid = [easytierUid];
+          excludeInterface = [devName];
+          routeExcludeAddress = lib.optional (instance.settings.ipv4 != null) instance.settings.ipv4;
+        };
+      };
 
       # ─── secret ───────────────────────
       sops.secrets =
@@ -143,8 +154,10 @@ in {
       networking.firewall = {
         allowedUDPPorts = [11010];
         allowedTCPPorts = [11010];
-        interfaces.easytier0.allowedTCPPorts = [6080 25565]; # novnc
-        interfaces.easytier0.allowedUDPPorts = [25565];
+        interfaces.${devName} = {
+          allowedTCPPorts = [6080 25565]; # novnc
+          allowedUDPPorts = [25565];
+        };
       };
     })
 
