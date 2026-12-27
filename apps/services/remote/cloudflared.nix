@@ -53,8 +53,8 @@ in {
       enable = true;
       tunnels.${cfg.tunnelName} = {
         credentialsFile = config.sops.secrets.${secretName}.path;
-        # 直连优先用 QUIC(UDP 7844), 不行再退 HTTP/2(TCP 7844):
-        protocol = "auto";
+        # 国内网络 UDP 7844 (QUIC) 常被阻断，auto 回退慢且易被健康检查打断，固定 HTTP/2
+        protocol = "http2";
         inherit (cfg) ingress default;
       };
     };

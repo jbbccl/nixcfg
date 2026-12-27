@@ -127,7 +127,7 @@ in {
                 need_p2p = true;
                 # 晚高峰跨网 UDP 丢包缓解：UDP 流量走 FEC 前向纠错，TCP 流量走 QUIC(BBR) 代理
                 enable_udp_fec = true;
-                enable_quic_proxy = true;
+                enable_quic_proxy = false;
               };
               extraArgs = ["--bind-device" "false"];
               environmentFiles = env ++ lib.optional hasPeerSecrets config.sops.templates."easytier-peers".path;
