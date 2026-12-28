@@ -85,7 +85,7 @@ tun:
 dns:
   enable: true
   ipv6: true
-  # 由 Nix option apps.services.proxy.mihomo.dnsMode 控制 (fake-ip / redir-host)
+  # 由 Nix option features.mihomo.dnsMode 控制 (fake-ip / redir-host)
   enhanced-mode: DNS_ENHANCED_MODE_PLACEHOLDER
   fake-ip-range: FAKE_IP4_PLACEHOLDER
   fake-ip-range6: FAKE_IP6_PLACEHOLDER
@@ -136,8 +136,7 @@ sniffer:
 
 rules:
   # 直连与拦截
-  - IP-CIDR,210.34.84.127/32,DIRECT,no-resolve
-  - RULE-SET,private_ip,DIRECT,no-resolve
+EXTRA_DIRECT_RULES_PLACEHOLDER  - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,private_domain,DIRECT
   - DOMAIN-SUFFIX,argotunnel.com,DIRECT
   - RULE-SET,ads,REJECT

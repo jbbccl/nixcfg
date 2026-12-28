@@ -9,6 +9,8 @@ in {
   options.features.neovim.enable = lib.mkEnableOption "Neovim CLI editor";
 
   config = lib.mkIf cfg.enable {
+    environment.sessionVariables.SOPS_EDITOR = lib.mkDefault "vim --clean";
+
     programs.neovim = {
       enable = true;
       viAlias = true;

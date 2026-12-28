@@ -20,6 +20,10 @@ in {
       };
     };
 
+    networking.firewall.extraForwardRules = ''
+      iifname "podman*" accept
+    '';
+
     systemd.services."user@".serviceConfig.Delegate = "cpu cpuset io memory pids";
 
     users.users.${username}.extraGroups = ["podman"];

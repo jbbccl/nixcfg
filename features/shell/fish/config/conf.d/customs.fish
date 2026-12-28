@@ -28,11 +28,4 @@ if status is-interactive
 	set -g fish_pager_color_prefix f5bde6
 	set -g fish_pager_color_completion cad3f5
 	set -g fish_pager_color_description 6e738d
-
-	alias sd=sudo
-	alias nv=nvim
-	alias pd=podman
-	alias db=distrobox
-	alias ns="sudo nixos-rebuild switch --flake"
-	alias nb="sudo nixos-rebuild boot --flake"
 end

@@ -6,8 +6,6 @@ binds {
 	Mod+Shift+Slash { show-hotkey-overlay; }
 
 	// Suggested binds for running programs: app launcher, screen locker.
-	Mod+Y hotkey-overlay-title="Open a Terminal: kitty" { spawn "sh" "-c" "touch $XAUTHORITY; xauth generate \"$DISPLAY\" ."; }
-
 	// Mod+R hotkey-overlay-title="Run an Application: " { spawn "noctalia-shell" "ipc" "call" "launcher" "toggle"; }
     Mod+R hotkey-overlay-title="Run an Application: " { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
 	// Mod+R hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }

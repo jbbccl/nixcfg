@@ -30,7 +30,12 @@ in {
       '';
     };
 
-    networking.firewall.trustedInterfaces = ["virbr0"];
+    networking.firewall = {
+      trustedInterfaces = ["virbr0"];
+      extraForwardRules = ''
+        iifname "virbr0" accept
+      '';
+    };
 
     users.users.${username}.extraGroups = ["libvirtd" "kvm"];
 

@@ -37,12 +37,10 @@ in {
       timerConfig.OnBootSec = "2min";
     };
 
-    # /proc/net -> /proc/self/net, 所以 node-exporter 是 hostNetwork
     networking.firewall = {
-      allowedTCPPorts = [6443 10250];
-      allowedUDPPorts = [8472];
-      extraInputRules = ''
-        iifname "cni0" tcp dport 9100 accept
+      trustedInterfaces = ["cni0" "flannel.1"];
+      extraForwardRules = ''
+        iifname { "cni0", "flannel.1" } accept
       '';
     };
   };

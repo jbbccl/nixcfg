@@ -4,27 +4,17 @@
 }: {
   boot = {
     kernelPackages = pkgs.linuxKernel.packages.linux_zen;
-
-
-    supportedFilesystems = ["ntfs"];
     kernel.sysctl = {
       "kernel.perf_event_paranoid" = 0;
     };
     kernelParams = [
       "quiet"
       "systemd.show_status=0"
-      # "fbcon=font:TER10x18"
       "8250.nr_uarts=4"
-      # "video=DP-1:1920x1080@120.000"
     ];
 
     loader = {
-      #systemd-boot.enable = true;
-      efi = {
-        canTouchEfiVariables = true;
-        efiSysMountPoint = "/boot/efi";
-      };
-      
+      efi.efiSysMountPoint = "/boot/efi";
       grub = {
         efiSupport = true;
         useOSProber = true;
@@ -70,8 +60,4 @@
       priority = 0;
     }
   ];
-
-  # x86_64 不需要 device tree；显式关闭可避免某些内核包
-  # （例如 pkgs.stable.linuxPackages_zen）缺少 buildDTBs 时评估失败。
-  hardware.deviceTree.enable = false;
 }

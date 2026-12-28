@@ -27,6 +27,9 @@
       # 局域网组播和广播 (LocalSend / mDNS)
       ++ ["224.0.0.0/4" "255.255.255.255/32" "ff00::/8"]
     );
+    EXTRA_DIRECT_RULES_PLACEHOLDER = lib.concatMapStrings (
+      cidr: "  - IP-CIDR,${cidr},DIRECT,no-resolve\n"
+    ) cfg.extraDirectCidrs;
   };
   template = lib.replaceStrings (builtins.attrNames vars) (builtins.attrValues vars) (builtins.readFile ./config.yaml);
 in {
@@ -36,6 +39,11 @@ in {
       type = lib.types.enum ["fake-ip" "redir-host"];
       default = "fake-ip";
       description = "DNS 解析模式 (fake-ip: 首开快/远端就近解析; redir-host: 纯真实 IP 减少副作用)";
+    };
+    extraDirectCidrs = lib.mkOption {
+      type = lib.types.listOf lib.types.nonEmptyStr;
+      default = [];
+      description = "置顶直连的额外 IP CIDR 列表";
     };
     tun = {
       excludeUid = lib.mkOption {

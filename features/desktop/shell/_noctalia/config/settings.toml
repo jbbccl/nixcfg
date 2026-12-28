@@ -183,10 +183,10 @@ directory = "~/.local/share/wallpapers"
     path = "~/.local/share/wallpapers/plasma/BytheWater/contents/images/1280x1024.jpg"
 
     [wallpaper.last]
-    path = "~/.local/share/wallpapers/plasma/ScarletTree/contents/images_dark/wallhaven_mpy829.jpg"
+    path = "~/.local/share/wallpapers/plasma/ScarletTree/contents/images_dark/5120x2880.png"
 
     [wallpaper.monitors.DP-1]
-    path = "~/.local/share/wallpapers/plasma/ScarletTree/contents/images_dark/wallhaven_mpy829.jpg"
+    path = "~/.local/share/wallpapers/plasma/ScarletTree/contents/images_dark/5120x2880.png"
 
     [wallpaper.monitors.eDP-1]
     path = "~/.local/share/wallpapers/plasma/BytheWater/contents/images/1280x1024.jpg"
@@ -194,9 +194,6 @@ directory = "~/.local/share/wallpapers"
 [widget.brightness.actions]
 scroll_down = "brightness-down 1%"
 scroll_up = "brightness-up 1%"
-
-[widget.cat]
-type = "noctalia/bongocat:cat"
 
 [widget.clock]
 capsule = true

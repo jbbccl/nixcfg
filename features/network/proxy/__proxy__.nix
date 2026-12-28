@@ -10,7 +10,8 @@ in {
   ];
 
   config = lib.mkIf cfg.enable {
+    programs.bash.interactiveShellInit = builtins.readFile ./proxy.sh;
     programs.fish.shellInit = builtins.readFile ./proxy.fish;
-    programs.zsh.shellInit = builtins.readFile ./proxy.sh;
+    programs.zsh.interactiveShellInit = builtins.readFile ./proxy.sh;
   };
 }

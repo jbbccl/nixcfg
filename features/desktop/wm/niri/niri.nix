@@ -56,7 +56,10 @@ in {
       "niri/apps.kdl" = {
         force = true;
         text =
-          lib.optionalString (config.features.waypaper.enable or false) ''
+          lib.optionalString (config.features.noctalia.enable or false) ''
+            spawn-at-startup "noctalia"
+          ''
+          + lib.optionalString (config.features.waypaper.enable or false) ''
             spawn-at-startup "waypaper" "--restore"
           ''
           + lib.optionalString (appBinds != "") ''

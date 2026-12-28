@@ -22,7 +22,7 @@ image_quality = 85
 [opener]
 edit = [
   { run = "${EDITOR:-nvim} %s", desc = "Neovim",   for = "unix",  block = true },
-  { run = "zed %s",             desc = "Zed",      for = "linux", orphan = true },
+  { run = "zeditor %s",         desc = "Zed",      for = "linux", orphan = true },
   { run = "codium %s",          desc = "VSCodium", for = "linux", orphan = true },
 ]
 open = [

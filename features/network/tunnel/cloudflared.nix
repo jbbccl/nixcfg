@@ -16,7 +16,7 @@ in {
 
     tunnelName = lib.mkOption {
       type = lib.types.str;
-      default = "sh-tunnel";
+      default = "${config.networking.hostName}-tunnel";
       description = "Cloudflare Tunnel 名称 (对应 secrets 目录下的 cloudflared-<tunnelName>.json)";
     };
 
@@ -81,7 +81,7 @@ in {
     systemd.services.${health} = {
       script = ''
         ${lib.getExe pkgs.curl} -sf --max-time 5 http://${metricsAddr}/ready && exit 0
-        ${config.systemd.package}/bin/systemctl --no-block restart ${unit}
+        ${config.systemd.package}/bin/systemctl --no-block try-restart ${unit}
       '';
       serviceConfig.Type = "oneshot";
     };

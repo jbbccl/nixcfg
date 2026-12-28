@@ -38,7 +38,7 @@
     lib.optionalString (wlrRandrArgs != "") ''
       ${lib.getExe pkgs.wlr-randr} ${wlrRandrArgs} || true
     ''
-    + ''
+    + lib.optionalString (config.features.noctalia.enable or false) ''
       noctalia >/dev/null 2>&1 &
     ''
     + lib.optionalString (config.features.waypaper.enable or false) ''

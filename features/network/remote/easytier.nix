@@ -125,7 +125,7 @@ in {
               extraSettings.flags = {
                 dev_name = "easytier0";
                 need_p2p = true;
-                # 晚高峰跨网 UDP 丢包缓解：UDP 流量走 FEC 前向纠错，TCP 流量走 QUIC(BBR) 代理
+                # 晚高峰跨网 UDP 丢包缓解：UDP 流量走 FEC 前向纠错
                 enable_udp_fec = true;
                 enable_quic_proxy = false;
               };
@@ -159,10 +159,18 @@ in {
 
     # ─── tunnel ───────────────────────
     (lib.mkIf (cfg.enable && entry) {
-      features.cloudflared = {
-        enable = true;
-        tunnelName = cfg.relayTunnel;
-        default = "http://127.0.0.1:11021";
+      assertions = [
+        {
+          assertion = options ? features.cloudflared;
+          message = "features.easytier.relayTunnel requires features.cloudflared module";
+        }
+      ];
+      features = lib.optionalAttrs (options ? features.cloudflared) {
+        cloudflared = {
+          enable = true;
+          tunnelName = cfg.relayTunnel;
+          default = "http://127.0.0.1:11021";
+        };
       };
     })
   ];

@@ -38,8 +38,3 @@ PROMPT=$'%F{%(#.blue.green)}┌──${VIRTUAL_ENV:+($(basename $VIRTUAL_ENV))�
 precmd() {
   if [ -z "$_NEW_LINE_BEFORE_PROMPT" ]; then _NEW_LINE_BEFORE_PROMPT=1; else print ""; fi
 }
-
-alias ls='ls --color=auto' ll='ls -l' la='ls -A'
-alias grep='grep --color=auto' diff='diff --color=auto' ip='ip --color=auto'
-alias sd=sudo nv=nvim pd=podman db=distrobox
-alias ns='sudo nixos-rebuild switch --flake' nb='sudo nixos-rebuild boot --flake'

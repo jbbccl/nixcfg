@@ -54,7 +54,10 @@
     dsh.enable = true;
 
     # 网络与远程访问
-    mihomo.dnsMode = "redir-host";
+    mihomo = {
+      dnsMode = "redir-host";
+      extraDirectCidrs = ["210.34.84.127/32"];
+    };
     ssh.enable = true;
     vnc.enable = true;
     moonlight.enable = true;

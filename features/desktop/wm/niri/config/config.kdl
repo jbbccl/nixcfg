@@ -8,9 +8,6 @@ environment {
 // spawn-sh-at-startup "touch $XAUTHORITY; xauth generate \"$DISPLAY\""//加上trusted.sudo gparted第一次启动会变小，神奇
 // spawn-at-startup "xhost" "+SI:localuser:root"
 
-// spawn-sh-at-startup "waybar -c ~/.config/waybar/config-niri.jsonc -s ~/.config/waybar/style.css"
-spawn-at-startup "noctalia"//-shell"
-
 include "./apps.kdl"
 
 //spawn-at-startup "nm-applet"

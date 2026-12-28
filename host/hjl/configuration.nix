@@ -1,7 +1,6 @@
 {
   imports = [
     ./hardware-configuration.nix
-    ./driver.nix
     ./boot.nix
     ../common.nix
     ../private-ports.nix

@@ -41,7 +41,7 @@ in {
           swww_transition_fps = 60
           mpvpaper_sound = False
           mpvpaper_options =
-          use_xdg_state = False
+          use_xdg_state = True
           stylesheet = /home/${username}/.config/waypaper/style.css
           keybindings = ~/.config/waypaper/keybindings.ini
         '';

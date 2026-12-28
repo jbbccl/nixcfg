@@ -28,6 +28,8 @@ in {
     home-manager.users.${username} = {lib, ...}: {
       home.activation.wineWayland = lib.hm.dag.entryAfter ["writeBoundary"] ''
         export WINEPREFIX="$HOME/.wine"
+        export WINEDLLOVERRIDES="mscoree,mshtml="
+        export DISPLAY=""
         if ! ${pkgs.gnugrep}/bin/grep -q '"Graphics"="wayland,x11"' "$WINEPREFIX/user.reg" 2>/dev/null; then
           if [ -d "$WINEPREFIX" ] && [ ! -s "$WINEPREFIX/system.reg" ]; then
             run rm -f "$WINEPREFIX"/*.reg "$WINEPREFIX/.update-timestamp"

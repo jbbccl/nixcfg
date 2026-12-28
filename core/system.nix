@@ -4,6 +4,11 @@
 
   nixpkgs.config.allowUnfree = true;
 
+  hardware.enableRedistributableFirmware = lib.mkDefault true;
+  hardware.graphics.enable = lib.mkDefault true;
+  boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+  boot.supportedFilesystems = ["ntfs"];
+
   boot.zfs.forceImportRoot = false; # 无 ZFS, 按 26.11 推荐关闭强制导入
 
   # graphical-desktop 默认拉起语音合成 (含 0.6G 语音库), 桌面不用无障碍朗读则关掉
@@ -48,12 +53,6 @@
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
       "https://cache.nixos.org/"
-    ];
-    extra-substituters = [
-      "https://deepseek-harness-nix.cachix.org"
-    ];
-    extra-trusted-public-keys = [
-      "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
     ];
     experimental-features = ["nix-command" "flakes"];
     max-jobs = "auto";

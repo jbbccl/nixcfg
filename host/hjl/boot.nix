@@ -1,28 +1,16 @@
-{ config, pkgs, ... }:{
+{
+  pkgs,
+  ...
+}: {
   boot = {
-		# kernelPackages = pkgs.stable.linuxPackages_zen;
-		# kernelPackages = pkgs.linuxKernel.packages.linux_zen;
-		kernelPackages = pkgs.linuxKernel.packages.linux_xanmod;
-		supportedFilesystems = [ "ntfs" ];
-    kernel.sysctl = {
-    };
-		kernelParams=[
-    ];
+    kernelPackages = pkgs.linuxKernel.packages.linux_xanmod;
 
     loader = {
       systemd-boot = {
         enable = true;
         configurationLimit = 5;
       };
-      efi = {
-        canTouchEfiVariables = true;
-				efiSysMountPoint = "/boot";
-      };
-			# grub = {
-			# 	efiSupport = true;
-			# 	#efiInstallAsRemovable = true; # 如果 canTouchEfiVariables不能用
-			# 	device = "nodev";
-			# };
+      efi.efiSysMountPoint = "/boot";
     };
   };
 
@@ -33,6 +21,4 @@
       priority = 0;
     }
   ];
-
-  hardware.deviceTree.enable = false;
 }

@@ -37,7 +37,8 @@ in {
       end
     '';
 
-    programs.zsh.shellInit = ''
+    programs.zsh.interactiveShellInit = ''
+      eval "$(${lib.getExe pkgs.zoxide} init zsh)"
       function y() {
         local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
         yazi "$@" --cwd-file="$tmp"
@@ -49,11 +50,10 @@ in {
     '';
 
     home-manager.users.${username} = {
-      # 给 Yazi 的 `Z` 目录跳转提供真实历史记录
+      # 给 Yazi 的 `Z` 目录跳转提供真实历史记录 (zsh 侧由 programs.zsh.interactiveShellInit 初始化)
       programs.zoxide = {
         enable = true;
         enableFishIntegration = true;
-        enableZshIntegration = true;
       };
 
       xdg.configFile = {

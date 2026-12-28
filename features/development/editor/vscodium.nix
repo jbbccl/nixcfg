@@ -38,20 +38,22 @@ in {
           userSettings = {
             "editor.fontSize" = 17;
             "window.zoomLevel" = 1;
-            "editor.fontFamily" = "'${config.features.theme.fontName}', monospace";
+            "editor.fontFamily" = "'${config.features.theme.fontName or "monospace"}', monospace";
             "workbench.colorTheme" = "Catppuccin Macchiato";
             "basedpyright.analysis.typeCheckingMode" = "standard";
             # tectonic 按需拉取宏包，直连 data1.fullyjustified.net 不通，走 mihomo mixed-port
             "latex-workshop.latex.tools" = [
-              {
+              ({
                 name = "tectonic";
                 command = "tectonic";
                 args = ["--synctex" "--keep-logs" "--print" "%DOC%.tex"];
+              }
+              // lib.optionalAttrs (config.features.mihomo.enable or false) {
                 env = {
                   HTTP_PROXY = "http://127.0.0.1:7897";
                   HTTPS_PROXY = "http://127.0.0.1:7897";
                 };
-              }
+              })
             ];
             "latex-workshop.latex.recipes" = [
               {

@@ -6,7 +6,7 @@
   ...
 }: let
   cfg = config.features.xwayland;
-  base = config.features.theme;
+  base = config.features.theme or {};
   dpi = builtins.floor (96.0 * config.core.host.scale + 0.5);
 in {
   options.features.xwayland.enable =
@@ -24,10 +24,10 @@ in {
       services.xsettingsd = {
         enable = true;
         settings = {
-          "Net/ThemeName" = config.features.gtk.themeName;
-          "Net/IconThemeName" = base.iconThemeName;
-          "Gtk/CursorThemeName" = base.cursorName;
-          "Gtk/CursorThemeSize" = base.cursorSize;
+          "Net/ThemeName" = config.features.gtk.themeName or "Adwaita";
+          "Net/IconThemeName" = base.iconThemeName or "Adwaita";
+          "Gtk/CursorThemeName" = base.cursorName or "Adwaita";
+          "Gtk/CursorThemeSize" = base.cursorSize or 24;
           "Xft/DPI" = dpi * 1024;
           "Xft/Antialias" = 1;
           "Xft/Hinting" = 1;

@@ -18,8 +18,8 @@ in {
           scheme = "Catppuccin";
         };
         cursor = {
-          theme = config.features.theme.cursorName;
-          size = config.features.theme.cursorSize;
+          theme = config.features.theme.cursorName or "Adwaita";
+          size = config.features.theme.cursorSize or 24;
         };
         keyboard = {
           layout = "us";

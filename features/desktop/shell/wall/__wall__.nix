@@ -18,7 +18,7 @@ in {
     ./waypaper/waypaper.nix
   ];
 
-  config = lib.mkIf (cfg.awww.enable || cfg.waypaper.enable) {
+  config = lib.mkIf ((cfg.awww.enable or false) || (cfg.waypaper.enable or false) || (cfg.noctalia.enable or false)) {
     home-manager.users.${username} = {
       home.file.".local/share/wallpapers/plasma" = {
         source = plasma-walls;

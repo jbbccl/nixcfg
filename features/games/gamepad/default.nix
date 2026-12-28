@@ -44,11 +44,8 @@ in {
     enable = lib.mkEnableOption "Virtual Xbox 360 gamepad mapped from a dedicated keyboard";
 
     device = lib.mkOption {
-      type = lib.types.coercedTo lib.types.str lib.singleton (lib.types.nonEmptyListOf lib.types.str);
-      default = [
-        "/dev/input/by-id/usb-SEMICO_USB_Keyboard-event-kbd"
-        "/dev/input/by-id/usb-SEMICO_USB_Keyboard-if01-event-kbd"
-      ];
+      type = lib.types.coercedTo lib.types.str lib.singleton (lib.types.listOf lib.types.str);
+      default = [];
       description = "Stable evdev path(s) (/dev/input/by-id/... or /dev/input/by-path/...) of the keyboard to grab.";
     };
 
@@ -112,7 +109,7 @@ in {
       });
     '';
 
-    systemd.services.kbd-gamepad = {
+    systemd.services.kbd-gamepad = lib.mkIf (cfg.device != []) {
       description = "Virtual Xbox 360 gamepad from dedicated keyboard";
       wantedBy = lib.optionals cfg.autoStart ["multi-user.target"];
       after = ["systemd-udevd.service"];

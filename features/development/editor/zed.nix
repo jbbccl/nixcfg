@@ -5,7 +5,7 @@
   ...
 }: let
   cfg = config.features.zed;
-  font = config.features.theme.fontName;
+  font = config.features.theme.fontName or "monospace";
 in {
   options.features.zed.enable = lib.mkEnableOption "Zed GUI editor";
 

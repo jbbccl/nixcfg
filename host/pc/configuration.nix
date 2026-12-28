@@ -29,6 +29,7 @@
     dsh.enable = true;
 
     # 网络与远程访问
+    mihomo.extraDirectCidrs = ["210.34.84.127/32"];
     ssh.enable = true;
     vnc.enable = true;
     moonlight.enable = true;
@@ -45,6 +46,12 @@
     hmcl.enable = true;
     steam.enable = true;
     linuwowo.enable = true;
-    gamepad.enable = true;
+    gamepad = {
+      enable = true;
+      device = [
+        "/dev/input/by-id/usb-SEMICO_USB_Keyboard-event-kbd"
+        "/dev/input/by-id/usb-SEMICO_USB_Keyboard-if01-event-kbd"
+      ];
+    };
   };
 }

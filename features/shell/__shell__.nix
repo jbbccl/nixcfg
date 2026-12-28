@@ -37,6 +37,21 @@ in {
       netcat-gnu
     ];
 
+    environment.shellAliases = {
+      ls = "ls --color=auto";
+      ll = "ls -l";
+      la = "ls -A";
+      grep = "grep --color=auto";
+      diff = "diff --color=auto";
+      ip = "ip --color=auto";
+      sd = "sudo";
+      nv = "nvim";
+      pd = "podman";
+      db = "distrobox";
+      ns = "sudo nixos-rebuild switch --flake";
+      nb = "sudo nixos-rebuild boot --flake";
+    };
+
     programs.bash = {
       promptInit = ''
         if [ "''${TERM-}" != "dumb" ]; then
@@ -47,21 +62,6 @@ in {
           fi
         fi
       '';
-
-      shellAliases = {
-        ls = "ls --color=auto";
-        ll = "ls -l";
-        la = "ls -A";
-        grep = "grep --color=auto";
-        diff = "diff --color=auto";
-        ip = "ip --color=auto";
-        sd = "sudo";
-        nv = "nvim";
-        pd = "podman";
-        db = "distrobox";
-        ns = "sudo nixos-rebuild switch --flake";
-        nb = "sudo nixos-rebuild boot --flake";
-      };
 
       interactiveShellInit = ''
         [[ -d "$HOME/.cache" ]] && HISTFILE="$HOME/.cache/bash_history"

@@ -19,9 +19,8 @@
       device = "/dev/disk/by-uuid/FED5-34ED";
       fsType = "vfat";
       options = [
-        "umask=0077"
-        "fmask=0022"
-        "dmask=0022"
+        "fmask=0077"
+        "dmask=0077"
       ];
     };
     "/" = {

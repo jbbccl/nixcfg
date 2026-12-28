@@ -1,7 +1,7 @@
 # host/install-iso/configuration.nix — offline installer ISO with desktop-lite
 #
 # Build: nix build .#nixosConfigurations.install-iso.config.system.build.isoImage
-# Usage: dd to USB → boot → tuigreet login → niri → partitionmanager → install
+# Usage: dd to USB → boot → noctalia-greeter login → niri → partitionmanager → install
 # 安装步骤: ISO 内 /etc/nixos/INSTALL.txt
 {
   self,

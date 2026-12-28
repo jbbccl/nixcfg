@@ -12,6 +12,11 @@ in {
 
     systemd.services.waydroid-container.wantedBy = lib.mkForce [];
 
-    networking.firewall.trustedInterfaces = ["waydroid0"];
+    networking.firewall = {
+      trustedInterfaces = ["waydroid0"];
+      extraForwardRules = ''
+        iifname "waydroid0" accept
+      '';
+    };
   };
 }

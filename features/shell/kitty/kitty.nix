@@ -15,7 +15,7 @@ in {
     };
 
     home-manager.users.${username} = {
-      programs.kitty = lib.mkForce {
+      programs.kitty = {
         enable = true;
         extraConfig = ''
           include	current-theme.conf

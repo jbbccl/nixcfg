@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # pyright: reportMissingImports=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+import errno
 import json
 import os
 import selectors
@@ -76,13 +77,8 @@ def resolve_key(key_name):
 def load_config(path):
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
-    if "keymap" in raw:
-        raw_keymap = raw["keymap"]
-        toggle_name = raw.get("toggle_key")
-    else:
-        raw_keymap = raw
-        toggle_name = None
-    keymap = {resolve_key(k): v for k, v in raw_keymap.items()}
+    keymap = {resolve_key(k): v for k, v in raw["keymap"].items()}
+    toggle_name = raw.get("toggle_key")
     toggle_code = resolve_key(toggle_name) if toggle_name else None
     return keymap, toggle_code
 
@@ -209,8 +205,12 @@ def main():
             continue
         try:
             run_devices(device_paths, keymap, toggle_code)
-        except OSError:
-            time.sleep(1)
+        except OSError as exc:
+            print(f"kbd-gamepad device error: {exc}", file=sys.stderr, flush=True)
+            if exc.errno in (errno.ENODEV, errno.ENOENT):
+                time.sleep(1)
+            else:
+                sys.exit(1)
 
 
 if __name__ == "__main__":

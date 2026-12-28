@@ -35,13 +35,14 @@
       inputs.home-manager.nixosModules.home-manager
       inputs.sops-nix.nixosModules.sops
       ({username, ...}: {
-        system.stateVersion = "25.11";
+        # 优先级 1100 低于 mkDefault(1000)，避免与 installation-cd-base.nix 的 mkDefault 冲突且允许下游覆盖
+        system.stateVersion = nixpkgs.lib.mkOverride 1100 "25.11";
         home-manager = {
           useGlobalPkgs = true;
           useUserPackages = true;
           backupFileExtension = "backup";
           startAsUserService = nixpkgs.lib.mkDefault true;
-          users.${username}.home.stateVersion = "26.05";
+          users.${username}.home.stateVersion = nixpkgs.lib.mkDefault "26.05";
         };
       })
     ];

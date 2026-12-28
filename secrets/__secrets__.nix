@@ -12,8 +12,7 @@
   };
 
   config = {
-    sops.age.keyFile = "/root/.config/sops/age/keys.txt";
+    sops.age.keyFile = lib.mkDefault "/root/.config/sops/age/keys.txt";
     environment.systemPackages = [pkgs.sops pkgs.age];
-    environment.sessionVariables.SOPS_EDITOR = "vim --clean";
   };
 }

@@ -9,10 +9,10 @@
   etEnable = config.features.easytier.enable or false;
   etCidr = config.features.easytier.ipv4 or null;
   useEasyTier = etEnable && etCidr != null;
-  # easytier.ipv4 是 CIDR (10.144.144.1/24)，--listen 只要裸地址
-  etIp =
+  # 监听 0.0.0.0 避免开机时 easytier0 IP 未就绪导致绑定失败；外部访问由下方 easytier 接口防火墙限制
+  listenAddr =
     if useEasyTier
-    then lib.head (lib.splitString "/" etCidr)
+    then "0.0.0.0"
     else "127.0.0.1";
 in {
   options.features.vnc = {
@@ -58,12 +58,13 @@ in {
       };
 
       systemd.services.novnc = {
-        description = "noVNC proxy ${etIp}:6080 -> 127.0.0.1:5900";
+        description = "noVNC proxy ${listenAddr}:6080 -> 127.0.0.1:5900";
         wantedBy = ["multi-user.target"];
-        after = ["network.target"] ++ lib.optional useEasyTier "easytier-default.service";
+        after = ["network.target"];
         path = [pkgs.procps];
         serviceConfig = {
-          ExecStart = "${lib.getExe pkgs.novnc} --vnc 127.0.0.1:5900 --listen ${etIp}:6080";
+          DynamicUser = true;
+          ExecStart = "${lib.getExe pkgs.novnc} --vnc 127.0.0.1:5900 --listen ${listenAddr}:6080";
           Restart = "on-failure";
           RestartSec = 3;
         };

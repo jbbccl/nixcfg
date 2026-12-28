@@ -16,6 +16,7 @@
       resolve_list() {
         local out="" p real_p
         local IFS=:
+        set -f
         for p in $1; do
           case "$p" in
             /run/current-system/*|/etc/profiles/*|/nix/var/nix/profiles/*)
@@ -25,6 +26,7 @@
           esac
           out="''${out:+$out:}$p"
         done
+        set +f
         printf '%s' "$out"
       }
 
@@ -44,7 +46,6 @@ in {
   config = lib.mkIf cfg.enable {
     security.allowUserNamespaces = true;
     home-manager.users.${username}.home.packages = [
-      # pkgs.antigravity-ide
       agyWrapped
     ];
   };
