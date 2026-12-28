@@ -23,6 +23,9 @@
   };
 
   features = {
+    # 浏览器
+    # brave.enable = true;
+
     # AI 工具
     antigravity.enable = true;
     codex.enable = true;

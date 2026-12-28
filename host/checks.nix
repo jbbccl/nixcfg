@@ -58,7 +58,7 @@ in
   assert !(dev.networking.firewall.interfaces ? easytier0);
   assert legacy.features.go.enable && !legacy.features.rust.enable;
   assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
-  assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave";
+  assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave-origin";
   assert legacy.features.pentest-packages.enable && !legacy.features.desktop-packages.enable;
   assert legacy.programs.virt-manager.enable && !legacy.services.sunshine.enable;
   assert legacy.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080];

@@ -11,9 +11,20 @@ in {
 
   config = lib.mkIf cfg.enable {
     features = lib.optionalAttrs (options ? features.wm.browser) {
-      wm.browser = lib.mkDefault ["brave-origin"];
+      wm.browser = lib.mkOverride 1200 ["brave"];
     };
 
-    environment.systemPackages = [pkgs.brave-origin];
+    environment.systemPackages = [pkgs.brave];
+
+    environment.etc."brave/policies/managed/debloat.json".text = builtins.toJSON {
+      BraveRewardsDisabled = true;
+      BraveAIChatEnabled = false;
+      BraveVPNDisabled = true;
+      BraveNewsDisabled = true;
+      BraveTalkDisabled = true;
+      BraveP3AEnabled = false;
+      BraveStatsPingEnabled = false;
+      BraveWebDiscoveryEnabled = false;
+    };
   };
 }

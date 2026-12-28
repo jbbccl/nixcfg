@@ -16,6 +16,6 @@
     kitty.enable = true;
     neovim.enable = true;
     yazi.enable = true;
-    brave.enable = true;
+    brave-origin.enable = true;
   };
 }

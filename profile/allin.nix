@@ -44,6 +44,7 @@
     neovim.enable = true;
     vscodium.enable = true;
     zed.enable = true;
+    brave-origin.enable = true;
     brave.enable = true;
     gwenview.enable = true;
     mpv.enable = true;
