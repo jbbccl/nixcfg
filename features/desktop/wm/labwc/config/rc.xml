@@ -37,9 +37,7 @@
     <numlock>on</numlock>
 
     <!-- 应用与 Noctalia（对齐 niri） -->
-    <keybind key="W-t"><action name="Execute" command="kitty"/></keybind>
-    <keybind key="W-b"><action name="Execute" command="brave-origin"/></keybind>
-    <!-- @fileManagerBinding@ -->
+    <!-- @appBindings@ -->
     <keybind key="W-r"><action name="Execute" command="noctalia msg panel-toggle launcher"/></keybind>
     <keybind key="W-A-l"><action name="Execute" command="noctalia msg session lock"/></keybind>
 

@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   username,
   ...
@@ -10,6 +11,10 @@ in {
   options.features.thunar.enable = lib.mkEnableOption "thunar file manager";
 
   config = lib.mkIf cfg.enable {
+    features = lib.optionalAttrs (options ? features.wm.fileManager) {
+      wm.fileManager = lib.mkDefault ["thunar"];
+    };
+
     programs.thunar.enable = true;
     services.gvfs.enable = true;
     services.tumbler.enable = true;

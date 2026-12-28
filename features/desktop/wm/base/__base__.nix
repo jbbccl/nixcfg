@@ -5,12 +5,23 @@
   ...
 }: let
   anyWm = (config.features.niri.enable or false) || (config.features.labwc.enable or false);
+  wmCmd = lib.mkOption {
+    type = lib.types.uniq (lib.types.listOf lib.types.str);
+    default = [];
+    internal = true;
+  };
 in {
   imports = [
     ./polkit.nix
     ./xdg.nix
     ./xwayland.nix
   ];
+
+  options.features.wm = {
+    terminal = wmCmd;
+    fileManager = wmCmd;
+    browser = wmCmd;
+  };
 
   config = lib.mkIf anyWm {
     features.polkit.enable = lib.mkDefault true;

@@ -63,5 +63,8 @@ in
   assert legacy.programs.virt-manager.enable && !legacy.services.sunshine.enable;
   assert legacy.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080];
   assert allin.features.rust.enable && !allin.features.java.enable && !allin.features.steam.enable;
+  assert dev.features.wm.terminal == [] && dev.features.wm.browser == [] && dev.features.wm.fileManager == [];
+  assert legacy.features.wm.terminal == ["kitty"] && legacy.features.wm.browser == ["brave-origin"] && legacy.features.wm.fileManager == ["xdg-terminal-exec" "yazi"];
+  assert allin.features.wm.terminal == ["kitty"] && allin.features.wm.browser == ["brave-origin"] && allin.features.wm.fileManager == ["thunar"];
   assert !(iso.config.sops.secrets ? api-key-env);
   iso.pkgs.runCommand "feature-checks" {} "touch $out"

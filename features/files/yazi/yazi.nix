@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   username,
   ...
@@ -10,6 +11,11 @@ in {
   options.features.yazi.enable = lib.mkEnableOption "yazi terminal file manager";
 
   config = lib.mkIf cfg.enable {
+    # 优先级介于 GUI 文件管理器 (1000) 与选项空默认值 (1500) 之间
+    features = lib.optionalAttrs (options ? features.wm.fileManager) {
+      wm.fileManager = lib.mkIf config.xdg.terminal-exec.enable (lib.mkOverride 1200 ["xdg-terminal-exec" "yazi"]);
+    };
+
     services.gvfs.enable = true;
     programs.fuse.enable = true;
 

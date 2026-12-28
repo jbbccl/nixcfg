@@ -48,7 +48,7 @@ in {
           Theme=${base.iconThemeName}
 
           [General]
-          TerminalApplication=xterm
+          TerminalApplication=${toString (config.environment.sessionVariables.TERMINAL or "xterm")}
           TerminalService=false
 
           [UiSettings]

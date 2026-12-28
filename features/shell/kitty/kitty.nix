@@ -1,19 +1,18 @@
 {
   config,
-  pkgs,
   lib,
+  options,
   username,
   ...
 }: let
   cfg = config.features.kitty;
-  xterm = pkgs.writeShellScriptBin "xterm" ''
-    exec ${pkgs.kitty}/bin/kitty "$@"
-  '';
 in {
   options.features.kitty.enable = lib.mkEnableOption "kitty terminal";
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [xterm];
+    features = lib.optionalAttrs (options ? features.wm.terminal) {
+      wm.terminal = lib.mkDefault ["kitty"];
+    };
 
     home-manager.users.${username} = {
       programs.kitty = lib.mkForce {
@@ -59,9 +58,13 @@ in {
       };
     };
 
-    xdg.mime.defaultApplications."x-scheme-handler/terminal" = "kitty.desktop";
+    xdg.terminal-exec = {
+      enable = lib.mkDefault true;
+      settings.default = ["kitty.desktop"];
+    };
+    xdg.mime.defaultApplications."x-scheme-handler/terminal" = lib.mkDefault "kitty.desktop";
     environment.sessionVariables = {
-      TERMINAL = "kitty";
+      TERMINAL = lib.mkDefault "kitty";
     };
   };
 }

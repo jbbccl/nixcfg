@@ -208,13 +208,15 @@ When changing option names or defaults in core/, features/, or profile/{lite,dai
 - host/install-iso/configuration.nix
 - every host/*/configuration.nix
 
-After Nix module edits, prefer read-only checks first (skip `nix eval` for low-risk changes where it adds little value, such as non-Nix config files/assets like `.yaml`/`.toml`/`.fish`/`.zshrc`, docs, or comments — use lightweight syntax checks like `fish -n`/`zsh -n` if applicable):
+After Nix module edits, prefer read-only checks first (skip `nix eval` for low-risk changes where it adds little value, such as non-Nix config files/assets like `.yaml`/`.toml`/`.fish`/`.zshrc`, docs, or comments — use lightweight syntax checks like `fish -n`/`zsh -n` if applicable). Only run `nix eval` for hosts belonging to the current local user (plus `install-iso` and `.#checks.x86_64-linux.features`); skip other users' hosts whose `secrets/<user>/` directory is not present locally:
 
 ```bash
+nix eval .#checks.x86_64-linux.features.drvPath
 nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 nix eval .#nixosConfigurations.pc.config.system.build.toplevel.drvPath
-nix eval .#nixosConfigurations.hjl.config.system.build.toplevel.drvPath
 nix eval .#nixosConfigurations.install-iso.config.system.build.isoImage.drvPath
+# only on hosts with secrets/hjl present locally:
+# nix eval .#nixosConfigurations.hjl.config.system.build.toplevel.drvPath
 
 # optional:
 # nixos-rebuild dry-build --flake .#<host>

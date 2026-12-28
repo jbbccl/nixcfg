@@ -6,7 +6,13 @@
   ...
 }: let
   cfg = config.features.labwc;
-  fileManager = lib.concatStringsSep " " (import ../file-manager.nix config.features);
+  appBinds = lib.concatStringsSep "\n    " (lib.concatMap (b:
+    lib.optional (b.cmd != []) ''<keybind key="${b.key}"><action name="Execute" command="${lib.concatStringsSep " " b.cmd}"/></keybind>''
+  ) [
+    { key = "W-t"; cmd = config.features.wm.terminal; }
+    { key = "W-b"; cmd = config.features.wm.browser; }
+    { key = "W-e"; cmd = config.features.wm.fileManager; }
+  ]);
   outputs = config.core.host.monitors;
 
   wlrRandrArgs = lib.concatStringsSep " " (
@@ -52,9 +58,7 @@ in {
       xdg.configFile = {
         "labwc/rc.xml" = {
           force = true;
-          text = builtins.replaceStrings ["<!-- @fileManagerBinding@ -->"] [
-            (lib.optionalString (fileManager != "") ''<keybind key="W-e"><action name="Execute" command="${fileManager}"/></keybind>'')
-          ] (builtins.readFile ./config/rc.xml);
+          text = builtins.replaceStrings ["<!-- @appBindings@ -->"] [appBinds] (builtins.readFile ./config/rc.xml);
         };
         "labwc/autostart" = {
           force = true;

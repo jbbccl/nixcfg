@@ -6,7 +6,15 @@
   ...
 }: let
   cfg = config.features.niri;
-  fileManager = lib.concatMapStringsSep " " builtins.toJSON (import ../file-manager.nix config.features);
+  appBinds = lib.concatMapStrings (b:
+    lib.optionalString (b.cmd != []) ''
+        ${b.key} hotkey-overlay-title=${builtins.toJSON b.title} { spawn ${lib.concatMapStringsSep " " builtins.toJSON b.cmd}; }
+    ''
+  ) [
+    { key = "Mod+T"; title = "Open a Terminal"; cmd = config.features.wm.terminal; }
+    { key = "Mod+B"; title = "Open browser"; cmd = config.features.wm.browser; }
+    { key = "Mod+E"; title = "Open explore"; cmd = config.features.wm.fileManager; }
+  ];
   mkKdlBlocks = name: mkLines: attrs:
     builtins.concatStringsSep "\n" (
       lib.mapAttrsToList (
@@ -51,8 +59,9 @@ in {
           lib.optionalString (config.features.waypaper.enable or false) ''
             spawn-at-startup "waypaper" "--restore"
           ''
-          + lib.optionalString (fileManager != "") ''
-            binds { Mod+E hotkey-overlay-title="Open explore" { spawn ${fileManager}; }; }
+          + lib.optionalString (appBinds != "") ''
+            binds {
+            ${appBinds}}
           '';
       };
       "niri/output.kdl" = {
