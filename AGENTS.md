@@ -39,7 +39,7 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 # Critical constraints
 
 Never upgrade locked inputs.
-flake.nix intentionally pins nixpkgs-unstable (to avoid a 7.3.4-zen kernel early-probe panic on B550) and deepseek-harness to specific revisions (and modules/virtual/i915-sriov.nix pins i915-sriov-dkms).
+flake.nix intentionally pins nixpkgs-unstable (to avoid a 7.3.4-zen kernel early-probe panic on B550) and deepseek-harness to specific revisions (and features/virtualization/i915-sriov.nix pins i915-sriov-dkms).
 Do not change pinned revisions and do not run `nix flake update` unless the user explicitly asks.
 
 Never auto-discover modules.
@@ -78,16 +78,14 @@ nixcfg/
 ├── profile/
 ├── host/
 ├── core/
-├── modules/
-├── desktop/
-├── apps/
+├── features/
 └── secrets/
 ```
 
 flake.nix is the root. It wires sharedModules (home-manager, sops-nix), exposes inputs.nixpkgs-stable (nixos-26.05) as a fallback when an unstable package fails to build, and exports `lib.mkSystem` plus `nixosModules.{common, lite, daily, dev, allin}` for external downstream host flakes.
 
 Shared host presets live under `profile/` using `lib.mkDefault`. Profile files are standalone and must not import one another.
-- `host/common.nix`: host-layer capability registration (core, modules, desktop, apps, secrets)
+- `host/common.nix`: host-layer capability registration (core, features, secrets, compatibility aliases)
 - `profile/lite.nix`: minimal CLI + desktop base (`xkb`, `fish`, `git`, `audio`, `theme`, greeter, niri, noctalia, kitty, neovim, yazi, brave)
 - `profile/daily.nix`: daily-driver additions (bluetooth, kmscon, nix-ld, portable, labwc, waypaper, fcitx5/rime, thunar, vscodium/zed, gwenview, mpv, disk, packages, localsend, typst, mihomo)
 - `profile/dev.nix`: independent language switches, Zsh and container defaults
@@ -108,11 +106,11 @@ Dependencies are strictly one-way: upper layers may depend on lower layers, neve
 Removing any non-root node must leave the rest of the system able to evaluate and run.
 
 - Layer 0, core/: NixOS base (console, host display/scale contract `core.host`, networking, system/Nix settings, user and global username)
-- Layer 1, modules/: system extensions (lang/, services/, shells/, virtual/)
-- Layer 2, desktop/: desktop stack (base/, dispMgr/, winMgr/, shell/, input/, term/, fileMgr/, browser/, editor/, media/)
-- Layer 3, apps/: user applications (services/, toolkits/, pentest/, game/)
-- Layer 4, profile/: shared presets (`lite`, `daily`, `dev`, `allin`)
-- Layer 5, host/: shared capability registration (`common.nix`) and per-host configurations
+- Layer 1, features/: optional capabilities grouped by domain and registered in `features/__features__.nix`
+- Layer 2, profile/: shared presets (`lite`, `daily`, `dev`, `allin`)
+- Layer 3, host/: shared capability registration (`common.nix`) and per-host configurations
+
+Keep SOPS resources under secrets/. The subdirectories of features/ are peers. Keep shared resources next to their consumers and make optional integrations conditional.
 
 Upper layers may override lower-layer options. Example: host/hjl/configuration.nix sets services.xserver.xkb.options = "" to override the XKB default.
 If the upper layer is removed, the lower layer must degrade to a valid default without errors.
@@ -127,7 +125,7 @@ Do not create a parallel Home Manager directory tree.
 
 Files named `__<name>__.nix` are pure aggregators (and optional shared-resource providers).
 They list explicit `imports` and do not expose parent `.enable` toggles or turn on leaf features by default.
-When a parent `__<name>__.nix` provides shared resources (such as shared skills in `apps/services/ai/__ai__.nix` or session services in `winMgr/base/__base__.nix`), activate them automatically via `lib.mkIf` whenever any dependent child module is enabled.
+When a parent `__<name>__.nix` provides shared resources (such as shared skills in `features/development/ai/__ai__.nix` or session services in `features/desktop/wm/base/__base__.nix`), activate them automatically via `lib.mkIf` whenever any dependent child module is enabled.
 Default feature sets belong in `profile/{lite,daily,dev,allin}.nix` with `lib.mkDefault`, not in `__<name>__.nix`. Profile presets stay flat: no profile imports another profile.
 
 Non-Nix assets used by a module (dotfiles, scripts, patches) must live next to that module, or in a subdirectory of it, and be referenced with relative paths such as ./.
@@ -154,9 +152,9 @@ in
 
 ## Naming and interfaces
 
-Use `options.features.<name>` and `cfg = config.features.<name>` across modules/, desktop/ and apps/.
-The directories still determine the layer and explicit imports. Keep the public name stable when moving files.
-For example, `desktop/shell/_noctalia/` exposes `features.noctalia.enable`.
+Use `options.features.<name>` and `cfg = config.features.<name>` under features/.
+Directories determine the matrix groups and explicit imports. Keep the public name stable when moving files.
+For example, `features/desktop/shell/_noctalia/` exposes `features.noctalia.enable`.
 Use distinct names for collisions such as `features.desktop-packages` and `features.pentest-packages`.
 Existing core, secrets and native NixOS options keep their own namespaces.
 `host/legacy.nix` maps old public paths to canonical features. Use the canonical names for new callers.
@@ -167,7 +165,7 @@ Mutual exclusion, such as display managers, is enforced by host configuration.
 
 Historical interfaces that still exist and must not be broken:
 
-- modules.lang.list in modules/lang/__lang__.nix provides defaults for features.<language>.enable
+- modules.lang.list in features/development/lang/__lang__.nix provides defaults for features.<language>.enable
 - desktop.base.theme aliases features.theme.mode
 - desktop.browser.default aliases features.browser.default
 
@@ -205,7 +203,7 @@ Prefer the smallest change that works.
 If one variable can carry the intent, do not spread the change.
 Deletion and simplification are unrestricted, but clean up dead imports and stale defaults at the same time.
 
-When changing option names or defaults in core/, modules/, desktop/, apps/, or profile/{lite,daily,dev,allin}.nix, also check:
+When changing option names or defaults in core/, features/, or profile/{lite,daily,dev,allin}.nix, also check:
 - profile/{lite,daily,dev,allin}.nix
 - host/install-iso/configuration.nix
 - every host/*/configuration.nix

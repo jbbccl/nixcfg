@@ -50,7 +50,8 @@ self: let
   };
   table = report.matrix.program;
 in
-  assert lib.hasInfix "[desktop/winMgr]" table && !lib.hasInfix "[desktop/winMgr/niri]" table;
+  assert lib.hasInfix "[features/desktop/wm]" table && !lib.hasInfix "[features/desktop/wm/niri]" table;
+  assert lib.hasInfix "[features/development/lang]" table && lib.hasInfix "[features/network/remote]" table;
   assert lib.hasInfix "DESCRIPTION" table && !lib.hasInfix "Whether to enable " table;
   assert dev.features.rust.enable && !dev.modules.lang.java.enable && !dev.features.python.enable;
   assert dev.apps.services.remote.private.streaming.moonlight && !dev.services.sunshine.enable;

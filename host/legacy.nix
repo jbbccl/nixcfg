@@ -39,6 +39,7 @@ in {
     ])
     (group "apps.toolkits" ["disk.enable" "localsend.enable" "safeeyes.enable" "typst.enable"])
     [
+      (lib.mkRenamedOptionModule ["apps" "toolkits" "vm-managers" "enable"] ["programs" "virt-manager" "enable"])
       (alias "desktop.base.theme" "theme.mode")
       (alias "desktop.browser.default" "browser.default")
       (alias "desktop.shell._noctalia.enable" "noctalia.enable")

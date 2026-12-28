@@ -19,31 +19,26 @@
 
   core.user.username = "hjl";
 
-  modules.services.ssh.enable = true;
+  features = {
+    niri.mouseAccelSpeed = -0.2;
 
-  desktop.winMgr.niri.mouseAccelSpeed = -0.2;
+    # AI 工具
+    antigravity.enable = true;
+    codex.enable = true;
+    dsh.enable = true;
 
-  apps = {
-    services = {
-      ai = {
-        antigravity.enable = true;
-        codex.enable = true;
-        dsh.enable = true;
-      };
-      remote.private = {
-        vnc.enable = true;
-        streaming.moonlight = true;
-        easytier = {
-          enable = true;
-          ipv4 = "10.144.144.3/24";
-          peers = ["wss://app.bigdogbarks.top"];
-        };
-      };
+    # 网络与远程访问
+    ssh.enable = true;
+    vnc.enable = true;
+    moonlight.enable = true;
+    easytier = {
+      enable = true;
+      ipv4 = "10.144.144.3/24";
+      peers = ["wss://app.bigdogbarks.top"];
     };
 
-    game = {
-      hmcl.enable = true;
-      steam.enable = true;
-    };
+    # 游戏
+    hmcl.enable = true;
+    steam.enable = true;
   };
 }

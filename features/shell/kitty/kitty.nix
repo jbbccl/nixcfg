@@ -6,10 +6,15 @@
   ...
 }: let
   cfg = config.features.kitty;
+  xterm = pkgs.writeShellScriptBin "xterm" ''
+    exec ${pkgs.kitty}/bin/kitty "$@"
+  '';
 in {
   options.features.kitty.enable = lib.mkEnableOption "kitty terminal";
 
   config = lib.mkIf cfg.enable {
+    environment.systemPackages = [xterm];
+
     home-manager.users.${username} = {
       programs.kitty = lib.mkForce {
         enable = true;

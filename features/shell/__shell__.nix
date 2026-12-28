@@ -8,6 +8,7 @@
   cfg = config.features;
 in {
   imports = [
+    ./kitty/kitty.nix
     ./fish/fish.nix
     ./zsh/zsh.nix
     ./git.nix
@@ -28,6 +29,7 @@ in {
       wget
       curl
       pciutils
+      lsof
       file
       btop
       jq

@@ -5,10 +5,25 @@
 ## 目录分层
 
 - `core/`：系统底座、主用户（`core.user.username`）与硬件显示契约（`core.host.scale` / `core.host.monitors`）
-- `modules/`、`desktop/`、`apps/`：能力模块层，`__*__.nix` 仅负责显式 `imports` 与按需拉起共享资源，功能按需启用
+- `features/`：按用途组织的可选功能，由 `features/__features__.nix` 显式注册
 - `profile/`：共享预设，互相不 import（`lite` 最小可用桌面、`daily` 日用增量、`dev` 六种语言 + Zsh + 容器、`allin` 全功能预设）
 - `host/`：`common.nix` 注册能力层，`<name>/` 为各主机入口（`lap`、`pc`、`hjl`、`install-iso`）
 - `secrets/__secrets__.nix`：管理 sops 密钥与 age 配置
+
+### 功能目录
+
+| `features/` 下的目录 | 管理内容 |
+|---|---|
+| `system/` | 音频、键盘、控制台、nix-ld、便携应用 |
+| `shell/` | Fish、Zsh、Git、Kitty |
+| `desktop/` | 主题、登录界面、窗口管理器、桌面组件、输入法 |
+| `development/` | 语言工具链、编辑器、AI 工具 |
+| `network/` | SSH、代理、远程访问、隧道 |
+| `virtualization/`、`ops/` | 虚拟化和容器、Kubernetes |
+| `security/`、`games/` | 安全测试、游戏和兼容层 |
+| `browser/`、`files/`、`media/`、`tools/` | 浏览器、文件和磁盘、影音、通用工具 |
+
+功能目录处于同一层。新增模块时，在所属目录的 `__<name>__.nix` 中显式导入。配置文件和脚本随模块放置。以 Niri 为例，声明位于 `features/desktop/wm/niri/niri.nix`，矩阵分组为 `features/desktop/wm`，开关为 `features.niri.enable`。
 
 ## 查看和调整配置
 
