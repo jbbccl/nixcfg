@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.lang.rust;
+  cfg = config.features.rust;
 in {
-  options.modules.lang.rust.enable = lib.mkEnableOption "the Rust toolchain" // {
+  options.features.rust.enable = lib.mkEnableOption "the Rust toolchain" // {
     default = builtins.elem "rust" config.modules.lang.list;
   };
 

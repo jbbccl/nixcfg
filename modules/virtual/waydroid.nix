@@ -3,9 +3,9 @@
   lib,
   ...
 }: let
-  cfg = config.modules.virtual.waydroid;
+  cfg = config.features.waydroid;
 in {
-  options.modules.virtual.waydroid.enable = lib.mkEnableOption "waydroid (Android container)";
+  options.features.waydroid.enable = lib.mkEnableOption "waydroid (Android container)";
 
   config = lib.mkIf cfg.enable {
     virtualisation.waydroid.enable = true;

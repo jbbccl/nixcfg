@@ -5,9 +5,9 @@
   config,
   ...
 }: let
-  cfg = config.apps.toolkits.disk;
+  cfg = config.features.disk;
 in {
-  options.apps.toolkits.disk.enable = lib.mkEnableOption "disk tools";
+  options.features.disk.enable = lib.mkEnableOption "disk tools";
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = with pkgs; [

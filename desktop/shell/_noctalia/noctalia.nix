@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.desktop.shell._noctalia;
+  cfg = config.features.noctalia;
 in {
-  options.desktop.shell._noctalia.enable = lib.mkEnableOption "noctalia shell (bar, launcher, wallpaper, lock, notif)";
+  options.features.noctalia.enable = lib.mkEnableOption "noctalia shell (bar, launcher, wallpaper, lock, notif)";
 
   config = lib.mkIf cfg.enable {
     programs.noctalia.enable = true;

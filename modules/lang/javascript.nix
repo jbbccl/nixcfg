@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.lang.javascript;
+  cfg = config.features.javascript;
 in {
-  options.modules.lang.javascript.enable = lib.mkEnableOption "the JavaScript toolchain" // {
+  options.features.javascript.enable = lib.mkEnableOption "the JavaScript toolchain" // {
     default = builtins.elem "javascript" config.modules.lang.list;
   };
 

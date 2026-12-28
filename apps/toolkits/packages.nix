@@ -5,9 +5,9 @@
   config,
   ...
 }: let
-  cfg = config.apps.toolkits.packages;
+  cfg = config.features.desktop-packages;
 in {
-  options.apps.toolkits.packages.enable = lib.mkEnableOption "general desktop app packages";
+  options.features.desktop-packages.enable = lib.mkEnableOption "general desktop app packages";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username}.home.packages = with pkgs; [

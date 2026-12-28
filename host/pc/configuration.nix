@@ -22,36 +22,29 @@
     email = "184189677+jbbccl@users.noreply.github.com";
   };
 
-  modules.services.ssh.enable = true;
+  features = {
+    # AI 工具
+    antigravity.enable = true;
+    codex.enable = true;
+    dsh.enable = true;
 
-  apps = {
-    services = {
-      ai = {
-        antigravity.enable = true;
-        codex.enable = true;
-        dsh.enable = true;
-      };
-      remote.private = {
-        vnc.enable = true;
-        streaming = {
-          moonlight = true;
-          sunshine = true;
-        };
-        easytier = {
-          enable = true;
-          ipv4 = "10.144.144.1/24";
-          peerSecrets = ["peer_lap"];
-          relayTunnel = "sh-tunnel"; # 同步加密域名后改 "pc-tunnel"
-        };
-      };
+    # 网络与远程访问
+    ssh.enable = true;
+    vnc.enable = true;
+    moonlight.enable = true;
+    sunshine.enable = true;
+    easytier = {
+      enable = true;
+      ipv4 = "10.144.144.1/24";
+      peerSecrets = ["peer_lap"];
+      relayTunnel = "sh-tunnel"; # 同步加密域名后改 "pc-tunnel"
     };
 
-    game = {
-      wine.enable = true;
-      hmcl.enable = true;
-      steam.enable = true;
-      linuwowo.enable = true;
-      gamepad.enable = true;
-    };
+    # 游戏
+    wine.enable = true;
+    hmcl.enable = true;
+    steam.enable = true;
+    linuwowo.enable = true;
+    gamepad.enable = true;
   };
 }

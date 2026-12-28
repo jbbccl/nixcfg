@@ -20,9 +20,9 @@
 
   core.user.username = "nixos";
 
-  apps.services.ai.apiKeyEnv.enable = false;
-  apps.services.ai.opencode.enable = true;
-  apps.toolkits.disk.enable = true;
+  features.apiKeyEnv.enable = false;
+  features.opencode.enable = true;
+  features.disk.enable = true;
 
   environment.systemPackages = with pkgs; [
     (import inputs.nixpkgs-stable {

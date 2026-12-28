@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.virtual.container;
+  cfg = config.features.container;
 in {
-  options.modules.virtual.container.enable = lib.mkEnableOption "containers (podman + distrobox)";
+  options.features.container.enable = lib.mkEnableOption "containers (podman + distrobox)";
 
   config = lib.mkIf cfg.enable {
     virtualisation = {

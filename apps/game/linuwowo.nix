@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.apps.game.linuwowo;
+  cfg = config.features.linuwowo;
 
   luwSrc = pkgs.fetchFromGitHub {
     owner = "loystonpais";
@@ -67,7 +67,7 @@
 
   kmodPath = lib.makeBinPath (with pkgs; [kmod gnugrep]);
 in {
-  options.apps.game.linuwowo.enable = lib.mkEnableOption "LinUwUx runtime (AMD cpuid_fault_emulation + GE-Proton)";
+  options.features.linuwowo.enable = lib.mkEnableOption "LinUwUx runtime (AMD cpuid_fault_emulation + GE-Proton)";
 
   config = lib.mkIf cfg.enable {
     hardware.graphics.enable32Bit = true;

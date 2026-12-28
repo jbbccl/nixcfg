@@ -5,13 +5,13 @@
   pkgs,
   ...
 }: let
-  cfg = config.apps.services.remote.cloudflared;
+  cfg = config.features.cloudflared;
   unit = "cloudflared-tunnel-${cfg.tunnelName}";
   secretName = "cloudflared-${cfg.tunnelName}";
   health = "${unit}-health";
   metricsAddr = "127.0.0.1:20241";
 in {
-  options.apps.services.remote.cloudflared = {
+  options.features.cloudflared = {
     enable = lib.mkEnableOption "shared cloudflared tunnel";
 
     tunnelName = lib.mkOption {
@@ -34,8 +34,8 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    apps.services = lib.optionalAttrs (options ? apps.services.proxy.mihomo.tun) {
-      proxy.mihomo.tun.routeExcludeAddress = [
+    features = lib.optionalAttrs (options ? features.mihomo.tun) {
+      mihomo.tun.routeExcludeAddress = [
         "198.41.192.0/24"
         "198.41.200.0/24"
         "2606:4700:a0::/123"

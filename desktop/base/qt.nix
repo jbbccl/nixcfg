@@ -5,10 +5,10 @@
   username,
   ...
 }: let
-  cfg = config.desktop.base.qt;
-  base = config.desktop.base;
+  cfg = config.features.qt;
+  base = config.features.theme;
 in {
-  options.desktop.base.qt = {
+  options.features.qt = {
     enable = lib.mkEnableOption "Qt theming";
     style = lib.mkOption {
       type = lib.types.str;

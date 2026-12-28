@@ -4,7 +4,7 @@
   options,
   ...
 }: let
-  cfg = config.apps.services.remote.private.easytier;
+  cfg = config.features.easytier;
   env = [config.sops.templates."easytier-env".path];
   entry = cfg.relayTunnel != null;
   hasPeerSecrets = cfg.peerSecrets != [];
@@ -13,7 +13,7 @@
   instance = config.services.easytier.instances.default;
   devName = instance.extraSettings.flags.dev_name;
 in {
-  options.apps.services.remote.private.easytier = {
+  options.features.easytier = {
     enable = lib.mkEnableOption "EasyTier 组网";
     ipv4 = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -48,8 +48,8 @@ in {
       };
       users.groups.easytier.gid = easytierUid;
 
-      apps.services = lib.optionalAttrs (options ? apps.services.proxy.mihomo.tun) {
-        proxy.mihomo.tun = {
+      features = lib.optionalAttrs (options ? features.mihomo.tun) {
+        mihomo.tun = {
           excludeUid = [easytierUid];
           excludeInterface = [devName];
           routeExcludeAddress = lib.optional (instance.settings.ipv4 != null) instance.settings.ipv4;
@@ -159,7 +159,7 @@ in {
 
     # ─── tunnel ───────────────────────
     (lib.mkIf (cfg.enable && entry) {
-      apps.services.remote.cloudflared = {
+      features.cloudflared = {
         enable = true;
         tunnelName = cfg.relayTunnel;
         default = "http://127.0.0.1:11021";

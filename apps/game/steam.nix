@@ -4,10 +4,10 @@
   pkgs,
   ...
 }: let
-  cfg = config.apps.game.steam;
+  cfg = config.features.steam;
   scale = config.core.host.scale;
 in {
-  options.apps.game.steam.enable = lib.mkEnableOption "Steam";
+  options.features.steam.enable = lib.mkEnableOption "Steam";
 
   config = lib.mkIf cfg.enable {
     programs.steam = {

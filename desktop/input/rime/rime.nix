@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.desktop.input.rime;
+  cfg = config.features.rime;
   rime-data = pkgs.runCommand "rime-data" {} ''
     mkdir -p $out
     ln -s ${pkgs.rime-ice}/share/rime-data/* $out/
@@ -16,7 +16,7 @@
     test -e "$out/rime_ice.schema.yaml" && test ! -e "$out/build"
   '';
 in {
-  options.desktop.input.rime = {
+  options.features.rime = {
     enable = lib.mkEnableOption "rime-ice";
     shareDir = lib.mkOption {
       type = lib.types.str;

@@ -4,30 +4,28 @@
   pkgs,
   ...
 }: let
-  cfg = config.apps.services.remote.private.streaming;
+  inherit (config.features) sunshine moonlight;
   sunshineTCP = [ 47984 47989 47990 48010 ];
   sunshineUDP = [ 47998 47999 48000 48002 48010 ];
 in {
   options.apps.services.remote.private.streaming.enable = lib.mkOption {
     type = lib.types.bool;
     visible = false;
-    default = cfg.sunshine || cfg.moonlight;
-    defaultText = lib.literalExpression "cfg.sunshine || cfg.moonlight";
+    default = sunshine.enable || moonlight.enable;
+    defaultText = lib.literalExpression "sunshine.enable || moonlight.enable";
     description = "兼容旧配置，显式设为 false 可关闭所有串流功能";
   };
-  options.apps.services.remote.private.streaming.sunshine =
-    lib.mkEnableOption "sunshine";
-  options.apps.services.remote.private.streaming.moonlight =
-    lib.mkEnableOption "moonlight";
+  options.features.sunshine.enable = lib.mkEnableOption "sunshine";
+  options.features.moonlight.enable = lib.mkEnableOption "moonlight";
 
-  config = lib.mkIf cfg.enable (lib.mkMerge [
+  config = lib.mkIf config.apps.services.remote.private.streaming.enable (lib.mkMerge [
     # 客户端
-    (lib.mkIf cfg.moonlight {
+    (lib.mkIf moonlight.enable {
       environment.systemPackages = [ pkgs.moonlight-qt ];
     })
 
     # 服务端
-    (lib.mkIf cfg.sunshine {
+    (lib.mkIf sunshine.enable {
       services.sunshine = {
         enable = true;
         capSysAdmin = true;

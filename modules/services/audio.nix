@@ -4,9 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.modules.services.audio;
+  cfg = config.features.audio;
 in {
-  options.modules.services.audio = {
+  options.features.audio = {
     enable = lib.mkEnableOption "audio (pipewire)";
     bluetooth = lib.mkEnableOption "bluetooth support";
   };

@@ -5,9 +5,9 @@
   config,
   ...
 }: let
-  cfg = config.apps.services.remote.private.vnc;
-  etEnable = lib.attrByPath ["apps" "services" "remote" "private" "easytier" "enable"] false config;
-  etCidr = lib.attrByPath ["apps" "services" "remote" "private" "easytier" "ipv4"] null config;
+  cfg = config.features.vnc;
+  etEnable = config.features.easytier.enable or false;
+  etCidr = config.features.easytier.ipv4 or null;
   useEasyTier = etEnable && etCidr != null;
   # easytier.ipv4 是 CIDR (10.144.144.1/24)，--listen 只要裸地址
   etIp =
@@ -15,7 +15,7 @@
     then lib.head (lib.splitString "/" etCidr)
     else "127.0.0.1";
 in {
-  options.apps.services.remote.private.vnc = {
+  options.features.vnc = {
     enable = lib.mkEnableOption "wayvnc + novnc";
     auto = lib.mkEnableOption "自启动";
   };

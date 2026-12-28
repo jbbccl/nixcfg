@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.apps.toolkits.typst;
+  cfg = config.features.typst;
 in {
-  options.apps.toolkits.typst.enable = lib.mkEnableOption "Typst toolchain (typst + tinymist)";
+  options.features.typst.enable = lib.mkEnableOption "Typst toolchain (typst + tinymist)";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username} = {

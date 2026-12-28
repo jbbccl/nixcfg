@@ -4,9 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.desktop.winMgr.base.polkit;
+  cfg = config.features.polkit;
 in {
-  options.desktop.winMgr.base.polkit.enable = lib.mkEnableOption "polkit authentication agent for WM";
+  options.features.polkit.enable = lib.mkEnableOption "polkit authentication agent for WM";
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = with pkgs; [

@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.desktop.shell.wall;
+  cfg = config.features;
   plasma-walls = pkgs.fetchgit {
     url = "https://github.com/KDE/plasma-workspace-wallpapers.git";
     rev = "d895680ddd3fc379a11d72be80e2bb06984291da";

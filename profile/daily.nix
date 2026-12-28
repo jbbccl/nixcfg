@@ -1,41 +1,29 @@
 {lib, ...}: {
-  modules = {
-    services = {
-      audio.bluetooth = lib.mkDefault true;
-      kmscon.enable = lib.mkDefault true;
-    };
-    virtual = {
-      nix-ld.enable = lib.mkDefault true;
-      portable.enable = lib.mkDefault true;
-    };
-  };
+  features = lib.mkDefault {
+    # 系统扩展
+    audio.bluetooth = true;
+    kmscon.enable = true;
+    nix-ld.enable = true;
+    portable.enable = true;
 
-  desktop = {
-    winMgr.labwc.enable = lib.mkDefault true;
-    shell.wall.waypaper.enable = lib.mkDefault true;
-    input = {
-      rime.enable = lib.mkDefault true;
-      fcitx5.enable = lib.mkDefault true;
-    };
-    fileMgr.thunar.enable = lib.mkDefault true;
-    editor = {
-      vscodium.enable = lib.mkDefault true;
-      zed.enable = lib.mkDefault true;
-    };
-    media = {
-      gwenview.enable = lib.mkDefault true;
-      mpv.enable = lib.mkDefault true;
-    };
-  };
+    # 桌面与输入法
+    labwc.enable = true;
+    waypaper.enable = true;
+    rime.enable = true;
+    fcitx5.enable = true;
 
-  apps = {
-    toolkits = {
-      disk.enable = lib.mkDefault true;
-      packages.enable = lib.mkDefault true;
-      localsend.enable = lib.mkDefault true;
-      typst.enable = lib.mkDefault true;
-    };
-    services.proxy.mihomo.enable = lib.mkDefault true;
+    # 文件、编辑与影音
+    thunar.enable = true;
+    vscodium.enable = true;
+    zed.enable = true;
+    gwenview.enable = true;
+    mpv.enable = true;
+
+    # 实用工具与网络
+    disk.enable = true;
+    desktop-packages.enable = true;
+    localsend.enable = true;
+    typst.enable = true;
+    mihomo.enable = true;
   };
 }
-

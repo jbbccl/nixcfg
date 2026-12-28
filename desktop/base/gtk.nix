@@ -5,10 +5,10 @@
   username,
   ...
 }: let
-  cfg = config.desktop.base.gtk;
-  base = config.desktop.base;
+  cfg = config.features.gtk;
+  base = config.features.theme;
 in {
-  options.desktop.base.gtk = {
+  options.features.gtk = {
     enable = lib.mkEnableOption "GTK theming";
     themeName = lib.mkOption {
       type = lib.types.str;

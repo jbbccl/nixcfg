@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.desktop.term.kitty;
+  cfg = config.features.kitty;
 in {
-  options.desktop.term.kitty.enable = lib.mkEnableOption "kitty terminal";
+  options.features.kitty.enable = lib.mkEnableOption "kitty terminal";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username} = {

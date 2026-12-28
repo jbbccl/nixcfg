@@ -4,7 +4,7 @@
   lib,
   ...
 }: let
-  cfg = config.apps.services.proxy.mihomo;
+  cfg = config.features.mihomo;
   airports = import ../airports.nix {inherit config lib;};
   fakeIPv4 = host: {
     address = "198.18.0.${host}";
@@ -30,7 +30,7 @@
   };
   template = lib.replaceStrings (builtins.attrNames vars) (builtins.attrValues vars) (builtins.readFile ./config.yaml);
 in {
-  options.apps.services.proxy.mihomo = {
+  options.features.mihomo = {
     enable = lib.mkEnableOption "mihomo proxy";
     dnsMode = lib.mkOption {
       type = lib.types.enum ["fake-ip" "redir-host"];

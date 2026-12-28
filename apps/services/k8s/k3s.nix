@@ -4,9 +4,9 @@
   username,
   ...
 }: let
-  cfg = config.apps.services.k8s.k3s;
+  cfg = config.features.k3s;
 in {
-  options.apps.services.k8s.k3s.enable = lib.mkEnableOption "single-node k3s server";
+  options.features.k3s.enable = lib.mkEnableOption "single-node k3s server";
 
   config = lib.mkIf cfg.enable {
     users.groups.k3s = {};

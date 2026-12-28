@@ -4,9 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.apps.game.hmcl;
+  cfg = config.features.hmcl;
 in {
-  options.apps.game.hmcl.enable = lib.mkEnableOption "HMCL (Minecraft launcher)";
+  options.features.hmcl.enable = lib.mkEnableOption "HMCL (Minecraft launcher)";
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [pkgs.hmcl];

@@ -34,56 +34,48 @@
     email = "184189677+jbbccl@users.noreply.github.com";
   };
 
-  modules = {
-    services.ssh.enable = true;
-    virtual = {
-      kvm.enable = true;
-      waydroid.enable = true;
-      i915-sriov.enable = true;
-    };
-  };
-
   programs.virt-manager.enable = true;
 
-  apps = {
-    toolkits.safeeyes.enable = true;
+  features = {
+    # 虚拟化
+    kvm.enable = true;
+    waydroid.enable = true;
+    i915-sriov.enable = true;
 
-    services = {
-      ai = {
-        antigravity.enable = true;
-        codex.enable = true;
-        dsh.enable = true;
-      };
-      proxy.mihomo.dnsMode = "redir-host";
-      k8s = {
-        k3s.enable = true;
-        kind.enable = true;
-      };
-      remote.private = {
-        vnc.enable = true;
-        streaming.moonlight = true;
-        easytier = {
-          enable = true;
-          ipv4 = "10.144.144.2/24";
-          peers = ["wss://app.bigdogbarks.top"];
-          peerSecrets = ["peer_pc"];
-          relayTunnel = "lap-tunnel";
-        };
-      };
+    # 本地集群
+    k3s.enable = true;
+    kind.enable = true;
+
+    safeeyes.enable = true;
+
+    # AI 工具
+    antigravity.enable = true;
+    codex.enable = true;
+    dsh.enable = true;
+
+    # 网络与远程访问
+    mihomo.dnsMode = "redir-host";
+    ssh.enable = true;
+    vnc.enable = true;
+    moonlight.enable = true;
+    easytier = {
+      enable = true;
+      ipv4 = "10.144.144.2/24";
+      peers = ["wss://app.bigdogbarks.top"];
+      peerSecrets = ["peer_pc"];
+      relayTunnel = "lap-tunnel";
     };
 
-    pentest = {
-      packages.enable = true;
-      wireshark.enable = true;
-      yakit = {
-        enable = true;
-        chromePath = "/run/current-system/sw/bin/brave-origin";
-      };
+    # 安全测试
+    pentest-packages.enable = true;
+    wireshark.enable = true;
+    yakit = {
+      enable = true;
+      chromePath = "/run/current-system/sw/bin/brave-origin";
     };
 
-    game = {
-      wine.enable = true;
-      hmcl.enable = true;
-    };
+    # 游戏
+    wine.enable = true;
+    hmcl.enable = true;
   };
 }

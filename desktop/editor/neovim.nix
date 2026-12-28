@@ -4,9 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.desktop.editor.neovim;
+  cfg = config.features.neovim;
 in {
-  options.desktop.editor.neovim.enable = lib.mkEnableOption "Neovim CLI editor";
+  options.features.neovim.enable = lib.mkEnableOption "Neovim CLI editor";
 
   config = lib.mkIf cfg.enable {
     programs.neovim = {

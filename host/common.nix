@@ -1,5 +1,6 @@
-{lib, ...}: {
+{
   imports = [
+    ./legacy.nix
     ../apps/__apps__.nix
     ../core/__core__.nix
     ../desktop/__desktop__.nix

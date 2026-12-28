@@ -1,6 +1,6 @@
-desktop:
-  if desktop.fileMgr.thunar.enable or false
+features:
+  if features.thunar.enable or false
   then ["thunar"]
-  else if (desktop.fileMgr.yazi.enable or false) && (desktop.term.kitty.enable or false)
+  else if (features.yazi.enable or false) && (features.kitty.enable or false)
   then ["kitty" "yazi"]
   else []

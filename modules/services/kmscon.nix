@@ -4,9 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.modules.services.kmscon;
+  cfg = config.features.kmscon;
 in {
-  options.modules.services.kmscon.enable = lib.mkEnableOption "kmscon";
+  options.features.kmscon.enable = lib.mkEnableOption "kmscon";
 
   config = lib.mkIf cfg.enable {
     fonts.packages = [pkgs.maple-mono.NF-CN];

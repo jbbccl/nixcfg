@@ -1,123 +1,89 @@
 {lib, ...}: {
   programs.virt-manager.enable = lib.mkDefault true;
+  # 下游仍可通过旧列表一次替换语言集合。
+  modules.lang.list = lib.mkDefault ["c-cpp" "javascript" "python" "rust" "go" "java"];
 
-  modules = {
-    lang.list = lib.mkDefault ["c-cpp" "javascript" "python" "rust" "go" "java"];
-    services = {
-      audio = {
-        enable = lib.mkDefault true;
-        bluetooth = lib.mkDefault true;
-      };
-      ssh.enable = lib.mkDefault true;
-      xkb.enable = lib.mkDefault true;
-      kmscon.enable = lib.mkDefault true;
-    };
-    shells = {
-      fish.enable = lib.mkDefault true;
-      git.enable = lib.mkDefault true;
-      zsh.enable = lib.mkDefault true;
-    };
-    virtual = {
-      nix-ld.enable = lib.mkDefault true;
-      portable.enable = lib.mkDefault true;
-      container.enable = lib.mkDefault true;
-      kvm.enable = lib.mkDefault true;
-      waydroid.enable = lib.mkDefault true;
-      i915-sriov.enable = lib.mkDefault true;
-    };
-  };
+  features = lib.mkDefault {
+    # 系统与命令行
+    audio.enable = true;
+    audio.bluetooth = true;
+    ssh.enable = true;
+    xkb.enable = true;
+    kmscon.enable = true;
+    fish.enable = true;
+    git.enable = true;
+    zsh.enable = true;
+    nix-ld.enable = true;
+    portable.enable = true;
 
-  desktop = {
-    base.theme = lib.mkDefault "manual";
-    dispMgr.noctalia-greeter.enable = lib.mkDefault true;
-    winMgr = {
-      niri.enable = lib.mkDefault true;
-      labwc.enable = lib.mkDefault true;
-    };
-    shell = {
-      _noctalia.enable = lib.mkDefault true;
-      wall = {
-        awww.enable = lib.mkDefault true;
-        waypaper.enable = lib.mkDefault true;
-      };
-    };
-    input = {
-      rime.enable = lib.mkDefault true;
-      fcitx5.enable = lib.mkDefault true;
-    };
-    term.kitty.enable = lib.mkDefault true;
-    fileMgr = {
-      thunar.enable = lib.mkDefault true;
-      yazi.enable = lib.mkDefault true;
-    };
-    editor = {
-      neovim.enable = lib.mkDefault true;
-      vscodium.enable = lib.mkDefault true;
-      zed.enable = lib.mkDefault true;
-    };
-    browser = {
-      default = lib.mkDefault "brave";
-      brave.enable = lib.mkDefault true;
-    };
-    media = {
-      gwenview.enable = lib.mkDefault true;
-      mpv.enable = lib.mkDefault true;
-    };
-  };
+    # 容器与虚拟化
+    container.enable = true;
+    kvm.enable = true;
+    waydroid.enable = true;
+    i915-sriov.enable = true;
 
-  apps = {
-    toolkits = {
-      disk.enable = lib.mkDefault true;
-      localsend.enable = lib.mkDefault true;
-      packages.enable = lib.mkDefault true;
-      safeeyes.enable = lib.mkDefault true;
-      typst.enable = lib.mkDefault true;
-    };
+    # 登录与桌面
+    theme.mode = "manual";
+    noctalia-greeter.enable = true;
+    niri.enable = true;
+    labwc.enable = true;
+    noctalia.enable = true;
+    awww.enable = true;
+    waypaper.enable = true;
 
-    services = {
-      proxy.mihomo.enable = lib.mkDefault true;
-      ai = {
-        antigravity.enable = lib.mkDefault true;
-        codex.enable = lib.mkDefault true;
-        dsh.enable = lib.mkDefault true;
-        opencode.enable = lib.mkDefault true;
-        pi.enable = lib.mkDefault true;
-      };
-      k8s = {
-        k3s.enable = lib.mkDefault true;
-        kind.enable = lib.mkDefault true;
-      };
-      remote = {
-        cloudflared.enable = lib.mkDefault true;
-        private = {
-          vnc = {
-            enable = lib.mkDefault true;
-            auto = lib.mkDefault true;
-          };
-          streaming = {
-            sunshine = lib.mkDefault true;
-            moonlight = lib.mkDefault true;
-          };
-          easytier.enable = lib.mkDefault true;
-        };
-      };
-    };
+    # 输入法
+    rime.enable = true;
+    fcitx5.enable = true;
 
-    pentest = {
-      packages.enable = lib.mkDefault true;
-      wireshark.enable = lib.mkDefault true;
-      yakit.enable = lib.mkDefault true;
-    };
+    # 终端与文件管理
+    kitty.enable = true;
+    thunar.enable = true;
+    yazi.enable = true;
 
-    game = {
-      gamepad = {
-        enable = lib.mkDefault true;
-        autoStart = lib.mkDefault true;
-      };
-      hmcl.enable = lib.mkDefault true;
-      linuwowo.enable = lib.mkDefault true;
-      steam.enable = lib.mkDefault true;
-      wine.enable = lib.mkDefault true;
-    };
+    # 编辑器、浏览器与影音
+    neovim.enable = true;
+    vscodium.enable = true;
+    zed.enable = true;
+    brave.enable = true;
+    gwenview.enable = true;
+    mpv.enable = true;
+
+    # 实用工具与网络
+    disk.enable = true;
+    localsend.enable = true;
+    desktop-packages.enable = true;
+    safeeyes.enable = true;
+    typst.enable = true;
+    mihomo.enable = true;
+
+    # AI 助手
+    antigravity.enable = true;
+    codex.enable = true;
+    dsh.enable = true;
+    opencode.enable = true;
+    pi.enable = true;
+
+    # 集群与远程访问
+    k3s.enable = true;
+    kind.enable = true;
+    cloudflared.enable = true;
+    vnc.enable = true;
+    vnc.auto = true;
+    sunshine.enable = true;
+    moonlight.enable = true;
+    easytier.enable = true;
+
+    # 安全测试
+    pentest-packages.enable = true;
+    wireshark.enable = true;
+    yakit.enable = true;
+
+    # 游戏与兼容层
+    gamepad.enable = true;
+    gamepad.autoStart = true;
+    hmcl.enable = true;
+    linuwowo.enable = true;
+    steam.enable = true;
+    wine.enable = true;
   };
 }

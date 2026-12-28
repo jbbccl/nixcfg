@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.modules.shells;
+  cfg = config.features;
 in {
   imports = [
     ./fish/fish.nix

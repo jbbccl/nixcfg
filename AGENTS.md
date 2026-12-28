@@ -93,11 +93,11 @@ Shared host presets live under `profile/` using `lib.mkDefault`. Profile files a
 - `profile/dev.nix`: independent language switches, Zsh and container defaults
 - `profile/allin.nix`: full preset using the legacy language list for downstream compatibility
 
-Keep exceptions in `host/<name>/configuration.nix`. The three daily hosts import `host/private-ports.nix` for manual services on EasyTier. Inspect evaluated switches with `nix run .#matrix` and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
+Keep exceptions in `host/<name>/configuration.nix`. The three daily hosts import `host/private-ports.nix` for manual services on EasyTier. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
 
 There are four targets, all x86_64-linux:
 
-- lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily` + `dev`); enables `modules.virtual.i915-sriov`, full dev/ops/sec, and safeeyes
+- lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily` + `dev`); enables `features.i915-sriov`, full dev/ops/sec, and safeeyes
 - pc: desktop, host/pc/configuration.nix (`common` + `lite` + `daily` + `dev`); enables dev, sunshine, EasyTier relay, linuwowo/gamepad/steam; disables upower
 - hjl: separate-user host, host/hjl/configuration.nix (`common` + `lite` + `daily` + `dev`); username = "hjl" and secrets/hjl
 - install-iso: offline installer image, host/install-iso/configuration.nix (`common` + `lite`); intentionally sets home-manager.startAsUserService = false so environment.d is ready
@@ -141,11 +141,10 @@ Removing the import must fully remove the feature.
 ```nix
 { config, lib, pkgs, ... }:
 let
-  # Must match the file path exactly
-  cfg = config.apps.services.aaa;
+  cfg = config.features.aaa;
 in
 {
-  options.apps.services.aaa.enable = lib.mkEnableOption "Enable aaa";
+  options.features.aaa.enable = lib.mkEnableOption "Enable aaa";
 
   config = lib.mkIf cfg.enable {
     # implementation
@@ -155,12 +154,12 @@ in
 
 ## Naming and interfaces
 
-Physical path, options.<ns>.<name>, and cfg = config.<ns>.<name> must stay in lockstep.
-If you rename or move a directory, update the module path and every reference in `__*__.nix` and host/*.
-
-Directories starting with _ are bundled replacements for sibling fragment components.
-They sit at the same level as sibling modules, and the option path keeps the underscore.
-Example: desktop/shell/_noctalia/ -> desktop.shell._noctalia.enable.
+Use `options.features.<name>` and `cfg = config.features.<name>` across modules/, desktop/ and apps/.
+The directories still determine the layer and explicit imports. Keep the public name stable when moving files.
+For example, `desktop/shell/_noctalia/` exposes `features.noctalia.enable`.
+Use distinct names for collisions such as `features.desktop-packages` and `features.pentest-packages`.
+Existing core, secrets and native NixOS options keep their own namespaces.
+`host/legacy.nix` maps old public paths to canonical features. Use the canonical names for new callers.
 
 New modules expose only .enable (boolean).
 Do not add .select or .list aggregation layers.
@@ -168,9 +167,9 @@ Mutual exclusion, such as display managers, is enforced by host configuration.
 
 Historical interfaces that still exist and must not be broken:
 
-- modules.lang.list in modules/lang/__lang__.nix provides defaults for modules.lang.<name>.enable
-- desktop.base.theme in desktop/base/__base__.nix
-- desktop.browser.default in desktop/browser/__browser__.nix
+- modules.lang.list in modules/lang/__lang__.nix provides defaults for features.<language>.enable
+- desktop.base.theme aliases features.theme.mode
+- desktop.browser.default aliases features.browser.default
 
 When editing those modules or install-iso, keep the existing call sites working.
 Do not copy this pattern in new modules.
@@ -190,9 +189,9 @@ To add a host:
 3. Keep all host-specific differences under host/<new-host>/
 
 secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}".
-Hosts consuming secrets from another directory must set `secrets.path` (e.g. `./secrets` downstream). The ISO disables `apps.services.ai.apiKeyEnv.enable` and needs no personal secrets directory.
+Hosts consuming secrets from another directory must set `secrets.path` (e.g. `./secrets` downstream). The ISO disables `features.apiKeyEnv.enable` and needs no personal secrets directory.
 
-desktop.winMgr may enable multiple window managers at once.
+Multiple window managers may be enabled at once.
 Each WM's xdg.portal dependencies must live inside its own mkIf cfg.enable block.
 
 Browser ShowItems uses D-Bus org.freedesktop.FileManager1 and is not controlled by xdg.portal.
@@ -226,8 +225,8 @@ nix eval .#nixosConfigurations.install-iso.config.system.build.isoImage.drvPath
 Before finishing a change, confirm:
 
 - the module sits in the correct layer and does not create reverse dependencies
-- leaf modules declare options.<ns>.<name>.enable and wrap config with lib.mkIf cfg.enable
-- option paths match file paths and are imported from the parent `__<name>__.nix`
+- leaf modules declare options.features.<name>.enable and wrap config with lib.mkIf cfg.enable
+- option paths match cfg and modules are imported from the parent `__<name>__.nix`
 - shared defaults use `lib.mkDefault` in `profile/{lite,daily,dev,allin}.nix` rather than `__<name>__.nix`
 - new files were git added so Flakes can see them
 - structural changes were reflected in this file and README.md

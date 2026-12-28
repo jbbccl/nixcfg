@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.apps.services.k8s.kind;
+  cfg = config.features.kind;
 in {
-  options.apps.services.k8s.kind.enable = lib.mkEnableOption "kind (Kubernetes in Podman)";
+  options.features.kind.enable = lib.mkEnableOption "kind (Kubernetes in Podman)";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username}.home.packages = [pkgs.kind];

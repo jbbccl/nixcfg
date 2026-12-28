@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.virtual.kvm;
+  cfg = config.features.kvm;
 in {
-  options.modules.virtual.kvm.enable = lib.mkEnableOption "KVM virtualization (libvirtd)";
+  options.features.kvm.enable = lib.mkEnableOption "KVM virtualization (libvirtd)";
 
   config = lib.mkIf cfg.enable {
     virtualisation.libvirtd = {

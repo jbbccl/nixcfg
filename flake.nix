@@ -57,9 +57,10 @@
 
     checks.${system}.features = import ./host/checks.nix self;
 
-    apps.${system}.matrix = import ./host/matrix.nix {
+    apps.${system} = import ./host/matrix.nix {
       pkgs = nixpkgs.legacyPackages.${system};
       hosts = self.nixosConfigurations;
+      root = self.outPath;
     };
 
     nixosModules = {

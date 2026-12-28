@@ -4,8 +4,7 @@
   pkgs,
   ...
 }: let
-  wm = config.desktop.winMgr;
-  anyWm = (wm.niri.enable or false) || (wm.labwc.enable or false);
+  anyWm = (config.features.niri.enable or false) || (config.features.labwc.enable or false);
 in {
   imports = [
     ./polkit.nix
@@ -14,9 +13,9 @@ in {
   ];
 
   config = lib.mkIf anyWm {
-    desktop.winMgr.base.polkit.enable = lib.mkDefault true;
-    desktop.winMgr.base.xdg.enable = lib.mkDefault true;
-    desktop.winMgr.base.xwayland.enable = lib.mkDefault true;
+    features.polkit.enable = lib.mkDefault true;
+    features.xdg.enable = lib.mkDefault true;
+    features.xwayland.enable = lib.mkDefault true;
 
     environment.systemPackages = with pkgs; [
       wl-clipboard

@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.apps.services.ai.antigravity;
+  cfg = config.features.antigravity;
 
   # sbox mounts /nix/store (via --add-dir) but not /run/current-system or /etc/profiles,
   # so resolve NixOS profile symlinks in PATH/NIX_LD/SHELL to real store paths before launch.
@@ -39,7 +39,7 @@
       inherit (pkgs.antigravity-cli) meta version;
     };
 in {
-  options.apps.services.ai.antigravity.enable = lib.mkEnableOption "Antigravity IDE and CLI";
+  options.features.antigravity.enable = lib.mkEnableOption "Antigravity IDE and CLI";
 
   config = lib.mkIf cfg.enable {
     security.allowUserNamespaces = true;

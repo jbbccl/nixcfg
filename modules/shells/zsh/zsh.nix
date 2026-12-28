@@ -4,9 +4,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.shells.zsh;
+  cfg = config.features.zsh;
 in {
-  options.modules.shells.zsh.enable = lib.mkEnableOption "zsh shell";
+  options.features.zsh.enable = lib.mkEnableOption "zsh shell";
 
   config = lib.mkIf cfg.enable {
     programs.zsh = {

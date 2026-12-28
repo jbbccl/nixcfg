@@ -5,9 +5,9 @@
   pkgs,
   ...
 }: {
-  options.modules.services.ssh.enable = lib.mkEnableOption "ssh (github key)";
+  options.features.ssh.enable = lib.mkEnableOption "ssh (github key)";
 
-  config = lib.mkIf config.modules.services.ssh.enable {
+  config = lib.mkIf config.features.ssh.enable {
     sops.secrets.github = {
       sopsFile = config.secrets.path + "/ssh_github.key";
       format = "binary";

@@ -3,14 +3,20 @@ self: let
   dev = evaluate [
     self.nixosModules.dev
     {
-      modules.lang.java.enable = false;
-      apps.services.remote.private.easytier.enable = true;
-      apps.services.remote.private.streaming.moonlight = true;
+      features.java.enable = false;
+      features.easytier.enable = true;
+      features.moonlight.enable = true;
+      modules.lang.python.enable = false;
     }
   ];
   legacy = evaluate [
+    self.nixosModules.lite
     {
       modules.lang.list = ["go"];
+      desktop.base.theme = null;
+      desktop.winMgr.niri.mouseAccelSpeed = -0.2;
+      desktop.shell._noctalia.enable = false;
+      apps.pentest.packages.enable = true;
       apps.toolkits.vm-managers.enable = true;
       apps.services.remote.private = {
         streaming = {
@@ -28,13 +34,33 @@ self: let
       };
     }
   ];
+  allin = evaluate [
+    self.nixosModules.allin
+    {
+      modules.lang.list = ["rust"];
+      features.steam.enable = false;
+    }
+  ];
   iso = self.nixosConfigurations.install-iso;
+  inherit (iso.pkgs) lib;
+  report = import ./matrix.nix {
+    root = self.outPath;
+    hosts = {inherit iso;};
+    pkgs = iso.pkgs // {writeShellScript = _: text: text;};
+  };
+  table = report.matrix.program;
 in
-  assert dev.modules.lang.rust.enable && !dev.modules.lang.java.enable;
-  assert dev.apps.services.remote.private.streaming.enable && !dev.services.sunshine.enable;
+  assert lib.hasInfix "[desktop/winMgr]" table && !lib.hasInfix "[desktop/winMgr/niri]" table;
+  assert lib.hasInfix "DESCRIPTION" table && !lib.hasInfix "Whether to enable " table;
+  assert dev.features.rust.enable && !dev.modules.lang.java.enable && !dev.features.python.enable;
+  assert dev.apps.services.remote.private.streaming.moonlight && !dev.services.sunshine.enable;
   assert !(dev.networking.firewall.interfaces ? easytier0);
-  assert legacy.modules.lang.go.enable && !legacy.modules.lang.rust.enable;
+  assert legacy.features.go.enable && !legacy.features.rust.enable;
+  assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
+  assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave";
+  assert legacy.features.pentest-packages.enable && !legacy.features.desktop-packages.enable;
   assert legacy.programs.virt-manager.enable && !legacy.services.sunshine.enable;
   assert legacy.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080];
+  assert allin.features.rust.enable && !allin.features.java.enable && !allin.features.steam.enable;
   assert !(iso.config.sops.secrets ? api-key-env);
   iso.pkgs.runCommand "feature-checks" {} "touch $out"

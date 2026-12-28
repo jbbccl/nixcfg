@@ -1,26 +1,21 @@
 {lib, ...}: {
-  modules = {
-    services = {
-      audio.enable = lib.mkDefault true;
-      xkb.enable = lib.mkDefault true;
-    };
-    shells = {
-      fish.enable = lib.mkDefault true;
-      git.enable = lib.mkDefault true;
-    };
-  };
+  features = lib.mkDefault {
+    # 系统与命令行
+    audio.enable = true;
+    xkb.enable = true;
+    fish.enable = true;
+    git.enable = true;
 
-  desktop = {
-    base.theme = lib.mkDefault "manual";
-    dispMgr.noctalia-greeter.enable = lib.mkDefault true;
-    winMgr.niri.enable = lib.mkDefault true;
-    shell._noctalia.enable = lib.mkDefault true;
-    term.kitty.enable = lib.mkDefault true;
-    editor.neovim.enable = lib.mkDefault true;
-    fileMgr.yazi.enable = lib.mkDefault true;
-    browser = {
-      default = lib.mkDefault "brave";
-      brave.enable = lib.mkDefault true;
-    };
+    # 登录与桌面
+    theme.mode = "manual";
+    noctalia-greeter.enable = true;
+    niri.enable = true;
+    noctalia.enable = true;
+
+    # 常用应用
+    kitty.enable = true;
+    neovim.enable = true;
+    yazi.enable = true;
+    brave.enable = true;
   };
 }

@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.apps.toolkits.localsend;
+  cfg = config.features.localsend;
 in {
-  options.apps.toolkits.localsend.enable = lib.mkEnableOption "LocalSend LAN file sharing";
+  options.features.localsend.enable = lib.mkEnableOption "LocalSend LAN file sharing";
 
   config = lib.mkIf cfg.enable {
     networking.firewall = {

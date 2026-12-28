@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.apps.game.wine;
+  cfg = config.features.wine;
 in {
-  options.apps.game.wine = {
+  options.features.wine = {
     enable = lib.mkEnableOption "wine (wayland) + proton (umu)";
 
     package = lib.mkOption {

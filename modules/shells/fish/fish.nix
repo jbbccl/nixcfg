@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.shells.fish;
+  cfg = config.features.fish;
 in {
-  options.modules.shells.fish.enable = lib.mkEnableOption "fish shell";
+  options.features.fish.enable = lib.mkEnableOption "fish shell";
 
   config = lib.mkIf cfg.enable {
     users.defaultUserShell = pkgs.fish;

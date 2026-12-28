@@ -5,10 +5,10 @@
   username,
   ...
 }: let
-  cfg = config.apps.services.ai.opencode;
+  cfg = config.features.opencode;
   opencodeWrapped = import ../wrap.nix {inherit config pkgs;} "opencode" pkgs.opencode "opencode";
 in {
-  options.apps.services.ai.opencode.enable = lib.mkEnableOption "opencode CLI";
+  options.features.opencode.enable = lib.mkEnableOption "opencode CLI";
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [

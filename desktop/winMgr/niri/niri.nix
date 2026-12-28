@@ -5,8 +5,8 @@
   username,
   ...
 }: let
-  cfg = config.desktop.winMgr.niri;
-  fileManager = lib.concatMapStringsSep " " builtins.toJSON (import ../file-manager.nix config.desktop);
+  cfg = config.features.niri;
+  fileManager = lib.concatMapStringsSep " " builtins.toJSON (import ../file-manager.nix config.features);
   mkKdlBlocks = name: mkLines: attrs:
     builtins.concatStringsSep "\n" (
       lib.mapAttrsToList (
@@ -33,8 +33,8 @@
       default = d;
     };
 in {
-  options.desktop.winMgr.niri.enable = lib.mkEnableOption "niri window manager";
-  options.desktop.winMgr.niri.mouseAccelSpeed = opt (lib.types.nullOr (lib.types.numbers.between (-1) 1)) null;
+  options.features.niri.enable = lib.mkEnableOption "niri window manager";
+  options.features.niri.mouseAccelSpeed = opt (lib.types.nullOr (lib.types.numbers.between (-1) 1)) null;
 
   config = lib.mkIf cfg.enable {
     programs.niri.enable = true;
@@ -48,7 +48,7 @@ in {
       "niri/apps.kdl" = {
         force = true;
         text =
-          lib.optionalString (config.desktop.shell.wall.waypaper.enable or false) ''
+          lib.optionalString (config.features.waypaper.enable or false) ''
             spawn-at-startup "waypaper" "--restore"
           ''
           + lib.optionalString (fileManager != "") ''

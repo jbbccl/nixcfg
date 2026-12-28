@@ -14,17 +14,37 @@
 
 ```bash
 nix run .#matrix
-nix eval --json .#nixosConfigurations.pc.options.apps.services.remote.cloudflared.enable.files
+nix run .#explain -- pc cloudflared
 nix eval --raw .#checks.x86_64-linux.features.drvPath
 ```
 
-矩阵按主机列出求值后的功能开关（`on` 开启，`-` 关闭），不代表进程运行状态。第二条命令显示生效定义的位置，第三条检查预设覆盖、旧接口、端口和 ISO 凭据。
+矩阵按功能声明所在目录分组，列出各主机求值后的开关（`on` 开启，`-` 关闭）和选项说明首行。NixOS 原生选项单独分组。`explain` 使用矩阵第一列的名称，显示选项路径、生效状态和提供该值的文件。它只列出生效定义，不跟踪完整依赖链或查询运行中的进程。第三条命令检查新旧选项、预设覆盖、端口和 ISO 凭据。
 
-`lap`、`pc`、`hjl` 导入 `lite`、`daily`、`dev`。只在某台机器关闭 Java 或 Zed 时，在该主机写 `modules.lang.java.enable = false;` 或 `desktop.editor.zed.enable = false;`。旧 `modules.lang.list` 仍提供语言默认值，独立开关优先。虚拟机管理器使用原生 `programs.virt-manager.enable`，旧 `apps.toolkits.vm-managers.enable` 会提示迁移。
+### 主机只写差异
 
-- `apps.services.ai.apiKeyEnv.enable` 默认跟随 CLI 工具。ISO 显式关闭凭据注入，保留 OpenCode 和共享技能。
-- `apps.services.remote.private.streaming` 下分别设置 `moonlight` 和 `sunshine`。旧的 `enable = false;` 仍能禁用两者。
-- 仅开启 EasyTier 不再放行 6080、25565。三台日用机显式导入 `host/private-ports.nix` 保留手动服务的接口规则。自动启动 noVNC 时，VNC 模块按监听地址放行 6080。设置 `easytier.relayTunnel` 会同时启用 Cloudflared。
+功能统一使用 `features.<名称>.enable`，参数和开关放在一起。文件移动或重新分类时，主机配置可以保持不变。日用机导入 `lite`、`daily` 和 `dev`，每个默认值都可单独覆盖。
+
+```nix
+features = {
+  java.enable = false;
+  zed.enable = false;
+  niri.mouseAccelSpeed = -0.2;
+  mihomo.dnsMode = "redir-host";
+};
+```
+
+| 调整项 | 位置 |
+|---|---|
+| 桌面常用软件包、渗透测试工具包 | `features.desktop-packages.enable`、`features.pentest-packages.enable` |
+| 桌面主题、默认浏览器 | `features.theme.mode`、`features.browser.default` |
+| 串流客户端、服务端 | `features.moonlight.enable`、`features.sunshine.enable` |
+| 虚拟机管理器 | NixOS 原生 `programs.virt-manager.enable` |
+| 主机显示器、主用户、密钥目录 | `core.host`、`core.user.username`、`secrets.path` |
+
+`host/common.nix` 导入 `host/legacy.nix`，原有 `modules.*`、`desktop.*` 和 `apps.*` 功能路径仍能使用。迁移时直接替换旧路径，避免同时写两份值。`modules.lang.list` 仍提供语言默认值，单项开关优先。旧串流总开关显式设为 `false` 时仍禁用两端。
+
+- `features.apiKeyEnv.enable` 默认跟随 CLI 工具。ISO 显式关闭凭据注入，保留 OpenCode 和共享技能。
+- EasyTier 自身不放行 6080、25565。三台日用机显式导入 `host/private-ports.nix` 保留手动服务的接口规则。自动启动 noVNC 时，VNC 模块按监听地址放行 6080。设置 `features.easytier.relayTunnel` 会同时启用 Cloudflared。
 - Niri 和 Labwc 的 Mod+E 优先打开 Thunar，缺少 Thunar 时使用 Kitty 启动 Yazi。两种方式均不可用时省略绑定。
 
 ## 作为下游 Flake 框架引用

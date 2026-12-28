@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.desktop.fileMgr.thunar;
+  cfg = config.features.thunar;
 in {
-  options.desktop.fileMgr.thunar.enable = lib.mkEnableOption "thunar file manager";
+  options.features.thunar.enable = lib.mkEnableOption "thunar file manager";
 
   config = lib.mkIf cfg.enable {
     programs.thunar.enable = true;

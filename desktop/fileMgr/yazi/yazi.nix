@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.desktop.fileMgr.yazi;
+  cfg = config.features.yazi;
 in {
-  options.desktop.fileMgr.yazi.enable = lib.mkEnableOption "yazi terminal file manager";
+  options.features.yazi.enable = lib.mkEnableOption "yazi terminal file manager";
 
   config = lib.mkIf cfg.enable {
     services.gvfs.enable = true;

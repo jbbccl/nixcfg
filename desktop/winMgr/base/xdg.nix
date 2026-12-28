@@ -4,9 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.desktop.winMgr.base.xdg;
+  cfg = config.features.xdg;
 in {
-  options.desktop.winMgr.base.xdg.enable = lib.mkEnableOption "XDG portals for WM";
+  options.features.xdg.enable = lib.mkEnableOption "XDG portals for WM";
 
   config = lib.mkIf cfg.enable {
     xdg = {

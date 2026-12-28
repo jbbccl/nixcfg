@@ -5,11 +5,11 @@
   username,
   ...
 }: let
-  cfg = config.desktop.winMgr.base.xwayland;
-  base = config.desktop.base;
+  cfg = config.features.xwayland;
+  base = config.features.theme;
   dpi = builtins.floor (96.0 * config.core.host.scale + 0.5);
 in {
-  options.desktop.winMgr.base.xwayland.enable =
+  options.features.xwayland.enable =
     lib.mkEnableOption "XWayland (xwayland-satellite, xsettingsd, Xresources)";
 
   config = lib.mkIf cfg.enable {
@@ -24,7 +24,7 @@ in {
       services.xsettingsd = {
         enable = true;
         settings = {
-          "Net/ThemeName" = config.desktop.base.gtk.themeName;
+          "Net/ThemeName" = config.features.gtk.themeName;
           "Net/IconThemeName" = base.iconThemeName;
           "Gtk/CursorThemeName" = base.cursorName;
           "Gtk/CursorThemeSize" = base.cursorSize;

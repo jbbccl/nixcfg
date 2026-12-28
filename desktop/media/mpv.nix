@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.desktop.media.mpv;
+  cfg = config.features.mpv;
 in {
-  options.desktop.media.mpv.enable = lib.mkEnableOption "mpv media player";
+  options.features.mpv.enable = lib.mkEnableOption "mpv media player";
 
   config = lib.mkIf cfg.enable {
     xdg.mime.defaultApplications = lib.genAttrs [

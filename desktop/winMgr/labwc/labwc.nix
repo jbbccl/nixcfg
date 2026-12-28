@@ -5,8 +5,8 @@
   username,
   ...
 }: let
-  cfg = config.desktop.winMgr.labwc;
-  fileManager = lib.concatStringsSep " " (import ../file-manager.nix config.desktop);
+  cfg = config.features.labwc;
+  fileManager = lib.concatStringsSep " " (import ../file-manager.nix config.features);
   outputs = config.core.host.monitors;
 
   wlrRandrArgs = lib.concatStringsSep " " (
@@ -35,11 +35,11 @@
     + ''
       noctalia >/dev/null 2>&1 &
     ''
-    + lib.optionalString (config.desktop.shell.wall.waypaper.enable or false) ''
+    + lib.optionalString (config.features.waypaper.enable or false) ''
       waypaper --restore >/dev/null 2>&1 &
     '';
 in {
-  options.desktop.winMgr.labwc.enable = lib.mkEnableOption "labwc window manager";
+  options.features.labwc.enable = lib.mkEnableOption "labwc window manager";
 
   config = lib.mkIf cfg.enable {
     programs.labwc.enable = true;

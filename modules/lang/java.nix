@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.lang.java;
+  cfg = config.features.java;
 in {
-  options.modules.lang.java.enable = lib.mkEnableOption "the Java toolchain" // {
+  options.features.java.enable = lib.mkEnableOption "the Java toolchain" // {
     default = builtins.elem "java" config.modules.lang.list;
   };
 

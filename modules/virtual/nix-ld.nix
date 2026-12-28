@@ -4,9 +4,9 @@
   lib,
   ...
 }: let
-  cfg = config.modules.virtual.nix-ld;
+  cfg = config.features.nix-ld;
 in {
-  options.modules.virtual.nix-ld.enable = lib.mkEnableOption "nix-ld (非 Nix 二进制 FHS 兼容)";
+  options.features.nix-ld.enable = lib.mkEnableOption "nix-ld (非 Nix 二进制 FHS 兼容)";
 
   # minimal set; add lib when a binary actually fails to load
   config = lib.mkIf cfg.enable {

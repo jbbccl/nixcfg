@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.apps.game.gamepad;
+  cfg = config.features.gamepad;
   python = pkgs.python3.withPackages (ps: [ps.evdev]);
   configFile = pkgs.writeText "kbd-gamepad-config.json" (builtins.toJSON {
     keymap = cfg.keymap;
@@ -40,7 +40,7 @@
     "guide"
   ];
 in {
-  options.apps.game.gamepad = {
+  options.features.gamepad = {
     enable = lib.mkEnableOption "Virtual Xbox 360 gamepad mapped from a dedicated keyboard";
 
     device = lib.mkOption {

@@ -12,7 +12,7 @@ in {
     ./kitty.nix
   ];
 
-  config = lib.mkIf config.desktop.term.kitty.enable {
+  config = lib.mkIf config.features.kitty.enable {
     environment.systemPackages = [xterm];
   };
 }

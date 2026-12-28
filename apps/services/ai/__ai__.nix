@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.apps.services.ai;
+  cfg = config.features;
   skills = import ./skills.nix {inherit lib pkgs;};
   anyCliAgent = cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable || cfg.codex.enable;
 
@@ -40,7 +40,7 @@ in {
     ./codex/codex.nix
   ];
 
-  options.apps.services.ai.apiKeyEnv.enable = lib.mkOption {
+  options.features.apiKeyEnv.enable = lib.mkOption {
     type = lib.types.bool;
     default = anyCliAgent;
     defaultText = lib.literalExpression "anyCliAgent";

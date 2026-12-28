@@ -5,12 +5,12 @@
   username,
   ...
 }: let
-  cfg = config.desktop.editor.vscodium;
+  cfg = config.features.vscodium;
   codeAlias = pkgs.writeShellScriptBin "code" ''
     exec ${pkgs.vscodium}/bin/codium "$@"
   '';
 in {
-  options.desktop.editor.vscodium.enable = lib.mkEnableOption "VSCodium GUI editor";
+  options.features.vscodium.enable = lib.mkEnableOption "VSCodium GUI editor";
 
   config = lib.mkIf cfg.enable {
     programs.direnv.enable = true;
@@ -38,7 +38,7 @@ in {
           userSettings = {
             "editor.fontSize" = 17;
             "window.zoomLevel" = 1;
-            "editor.fontFamily" = "'${config.desktop.base.fontName}', monospace";
+            "editor.fontFamily" = "'${config.features.theme.fontName}', monospace";
             "workbench.colorTheme" = "Catppuccin Macchiato";
             "basedpyright.analysis.typeCheckingMode" = "standard";
             # tectonic 按需拉取宏包，直连 data1.fullyjustified.net 不通，走 mihomo mixed-port

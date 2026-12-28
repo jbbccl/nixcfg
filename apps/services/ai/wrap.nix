@@ -2,7 +2,7 @@
   config,
   pkgs,
 }: name: pkg: binary:
-if !config.apps.services.ai.apiKeyEnv.enable
+if !config.features.apiKeyEnv.enable
 then pkg
 else
   pkgs.writeShellScriptBin name ''

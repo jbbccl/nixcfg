@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.apps.toolkits.safeeyes;
+  cfg = config.features.safeeyes;
 in {
-  options.apps.toolkits.safeeyes.enable = lib.mkEnableOption "SafeEyes eye strain prevention";
+  options.features.safeeyes.enable = lib.mkEnableOption "SafeEyes eye strain prevention";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username} = {

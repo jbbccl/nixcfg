@@ -4,10 +4,10 @@
   username,
   ...
 }: let
-  cfg = config.desktop.editor.zed;
-  font = config.desktop.base.fontName;
+  cfg = config.features.zed;
+  font = config.features.theme.fontName;
 in {
-  options.desktop.editor.zed.enable = lib.mkEnableOption "Zed GUI editor";
+  options.features.zed.enable = lib.mkEnableOption "Zed GUI editor";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username}.programs.zed-editor = {

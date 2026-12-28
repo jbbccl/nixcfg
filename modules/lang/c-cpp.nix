@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.lang.c-cpp;
+  cfg = config.features.c-cpp;
 in {
-  options.modules.lang.c-cpp.enable = lib.mkEnableOption "the C/C++ toolchain" // {
+  options.features.c-cpp.enable = lib.mkEnableOption "the C/C++ toolchain" // {
     default = builtins.elem "c-cpp" config.modules.lang.list;
   };
 

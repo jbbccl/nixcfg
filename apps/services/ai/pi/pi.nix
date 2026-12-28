@@ -5,10 +5,10 @@
   username,
   ...
 }: let
-  cfg = config.apps.services.ai.pi;
+  cfg = config.features.pi;
   piWrapped = import ../wrap.nix {inherit config pkgs;} "pi" pkgs.pi-coding-agent "pi";
 in {
-  options.apps.services.ai.pi.enable = lib.mkEnableOption "pi-coding-agent CLI";
+  options.features.pi.enable = lib.mkEnableOption "pi-coding-agent CLI";
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [

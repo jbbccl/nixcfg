@@ -5,8 +5,8 @@
   username,
   ...
 }: let
-  cfg = config.desktop.input.fcitx5;
-  rimePath = config.desktop.input.rime.shareDir;
+  cfg = config.features.fcitx5;
+  rimePath = config.features.rime.shareDir;
 
   # CapsLock 不应作为修饰键传给 librime，否则大写锁定时 BackSpace/Enter/方向键等失效
   fcitx5RimePatched = pkgs.fcitx5-rime.overrideAttrs (old: {
@@ -20,10 +20,10 @@
       '';
   });
 in {
-  options.desktop.input.fcitx5.enable = lib.mkEnableOption "fcitx5 input method";
+  options.features.fcitx5.enable = lib.mkEnableOption "fcitx5 input method";
 
   config = lib.mkIf cfg.enable {
-    desktop.input.rime.enable = lib.mkDefault true;
+    features.rime.enable = lib.mkDefault true;
 
     home-manager.users.${username} = {config, ...}: {
       xdg.dataFile."fcitx5/rime" = {

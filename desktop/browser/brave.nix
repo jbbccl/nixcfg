@@ -4,9 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.desktop.browser.brave;
+  cfg = config.features.brave;
 in {
-  options.desktop.browser.brave.enable = lib.mkEnableOption "brave browser";
+  options.features.brave.enable = lib.mkEnableOption "brave browser";
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [pkgs.brave-origin];

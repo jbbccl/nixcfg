@@ -5,7 +5,7 @@
   username,
   ...
 }: let
-  cfg = config.desktop.base;
+  cfg = config.features.theme;
   opt = t: d:
     lib.mkOption {
       type = t;
@@ -17,8 +17,10 @@ in {
     ./qt.nix
   ];
 
-  options.desktop.base = {
-    theme = opt (lib.types.nullOr (lib.types.enum ["manual"])) null;
+  options.features.theme = {
+    mode = opt (lib.types.nullOr (lib.types.enum ["manual"])) null // {
+      description = "桌面字体、图标和光标主题";
+    };
     fontName = opt lib.types.str "Maple Mono NF CN";
     fontSize = opt lib.types.int 12;
     iconThemeName = opt lib.types.str "Papirus-Dark";
@@ -26,7 +28,7 @@ in {
     cursorSize = opt lib.types.int 24;
   };
 
-  config = lib.mkIf (cfg.theme != null) {
+  config = lib.mkIf (cfg.mode != null) {
     fonts = {
       packages = with pkgs; [
         maple-mono.NF-CN
@@ -45,8 +47,8 @@ in {
     programs.dconf.enable = true;
     # greeter 等系统用户看不到 home-manager 用户 profile，需装进系统路径
     environment.systemPackages = [pkgs.kdePackages.breeze];
-    desktop.base.gtk.enable = lib.mkDefault true;
-    desktop.base.qt.enable = lib.mkDefault true;
+    features.gtk.enable = lib.mkDefault true;
+    features.qt.enable = lib.mkDefault true;
 
     home-manager.users.${username} = {
       home.packages = [

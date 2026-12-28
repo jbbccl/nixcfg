@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.lang.python;
+  cfg = config.features.python;
 in {
-  options.modules.lang.python.enable = lib.mkEnableOption "the Python toolchain" // {
+  options.features.python.enable = lib.mkEnableOption "the Python toolchain" // {
     default = builtins.elem "python" config.modules.lang.list;
   };
 

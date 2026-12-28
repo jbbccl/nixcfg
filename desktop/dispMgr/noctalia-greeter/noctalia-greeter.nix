@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.desktop.dispMgr.noctalia-greeter;
+  cfg = config.features.noctalia-greeter;
 in {
-  options.desktop.dispMgr.noctalia-greeter.enable = lib.mkEnableOption "noctalia-greeter";
+  options.features.noctalia-greeter.enable = lib.mkEnableOption "noctalia-greeter";
 
   config = lib.mkIf cfg.enable {
     services.displayManager.noctalia-greeter = {
@@ -18,8 +18,8 @@ in {
           scheme = "Catppuccin";
         };
         cursor = {
-          theme = config.desktop.base.cursorName;
-          size = config.desktop.base.cursorSize;
+          theme = config.features.theme.cursorName;
+          size = config.features.theme.cursorSize;
         };
         keyboard = {
           layout = "us";

@@ -6,19 +6,19 @@
   desktopFile = {
     brave = "brave-origin.desktop";
   };
-  selected = desktopFile.${config.desktop.browser.default};
+  selected = desktopFile.${config.features.browser.default};
 in {
-  options.desktop.browser.default = lib.mkOption {
+  options.features.browser.default = lib.mkOption {
     type = lib.types.enum ["brave"];
     default = "brave";
-    description = "默认浏览器 (决定 mime handler, 需确保对应 browser.enable 已开)";
+    description = "默认浏览器，仅在对应浏览器启用时设置 MIME 关联";
   };
 
   imports = [
     ./brave.nix
   ];
 
-  config = lib.mkIf (config.desktop.browser.${config.desktop.browser.default}.enable or false) {
+  config = lib.mkIf (config.features.${config.features.browser.default}.enable or false) {
     xdg.mime.defaultApplications = {
       "text/html" = selected;
       "application/pdf" = selected;

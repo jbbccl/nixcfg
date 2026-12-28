@@ -5,12 +5,12 @@
   username,
   ...
 }: let
-  cfg = config.desktop.shell.wall.waypaper;
+  cfg = config.features.waypaper;
 in {
-  options.desktop.shell.wall.waypaper.enable = lib.mkEnableOption "waypaper wallpaper manager";
+  options.features.waypaper.enable = lib.mkEnableOption "waypaper wallpaper manager";
 
   config = lib.mkIf cfg.enable {
-    desktop.shell.wall.awww.enable = lib.mkDefault true;
+    features.awww.enable = lib.mkDefault true;
 
     environment.systemPackages = [pkgs.waypaper];
 

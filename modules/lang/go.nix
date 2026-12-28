@@ -5,9 +5,9 @@
   username,
   ...
 }: let
-  cfg = config.modules.lang.go;
+  cfg = config.features.go;
 in {
-  options.modules.lang.go.enable = lib.mkEnableOption "the Go toolchain" // {
+  options.features.go.enable = lib.mkEnableOption "the Go toolchain" // {
     default = builtins.elem "go" config.modules.lang.list;
   };
 

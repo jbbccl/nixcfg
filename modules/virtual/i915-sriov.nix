@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: let
-  cfg = config.modules.virtual.i915-sriov;
+  cfg = config.features.i915-sriov;
   version = "2026.11.26";
   kernel = config.boot.kernelPackages.kernel;
 
@@ -54,7 +54,7 @@
     };
   };
 in {
-  options.modules.virtual.i915-sriov.enable = lib.mkEnableOption "Intel i915 SR-IOV vGPU kernel module";
+  options.features.i915-sriov.enable = lib.mkEnableOption "Intel i915 SR-IOV vGPU kernel module";
 
   config = lib.mkIf cfg.enable {
     boot.extraModulePackages = [i915Sriov];
