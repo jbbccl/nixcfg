@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  options,
   pkgs,
   username,
   inputs,
@@ -14,13 +13,6 @@ in {
   options.features.dsh.enable = lib.mkEnableOption "dsh (DeepSeek Harness CLI)";
 
   config = lib.mkIf cfg.enable {
-    features = lib.optionalAttrs (options ? features.sync) {
-      sync.shares.dsh = {
-        type = "collection";
-        path = lib.mkDefault ".dsh/sessions";
-      };
-    };
-
     nix.settings = {
       extra-substituters = [
         "https://deepseek-harness-nix.cachix.org"

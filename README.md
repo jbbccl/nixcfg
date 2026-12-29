@@ -25,24 +25,18 @@ nix eval --raw .#checks.x86_64-linux.features.drvPath
 
 ## 主机同步
 
-`daily` 默认启用同步功能。Codex 和 DSH 在各自模块中声明会话类型和默认路径，启用应用本身不会授权共享。三台日用机导入 [host/sync.nix](host/sync.nix)，在这里分配每项资源的工作主机和中转主机。
-**启用前先初始化**
+`daily` 默认启用同步功能。三台日用机导入 [host/sync.nix](host/sync.nix)，通过 EasyTier 私网与原生 Syncthing 对等同步声明的目录（默认开启 30 天阶梯历史版本 `.stversions/` 自动清理）。
+
+**各参与主机首次启用前初始化身份并提交仓库：**
 ```bash
 nix run .#sync-id
 ```
-主机有同步资源后提供`syncctl`
-```bash
-syncctl push minecraft                # 来源端发布版本
-syncctl undo minecraft                # 撤销本机刚推送的版本，保留工作目录
-syncctl status                        # 查看本地版本、已收到的分支和本地改动
-syncctl pull minecraft                # 接收端应用，遇到本地改动或分叉则停止
-syncctl history minecraft             # * 标记分支顶端
-syncctl export minecraft 12ab34 ~/world-copy  # 用 history 显示的版本前缀导出
-syncctl resolve minecraft             # 在一端选择并确认，另一端收到后 pull
-syncctl restore minecraft 12ab34      # 从历史创建新版本，保留原历史
-```
 
-运行 `python3 features/network/sync/test_sync.py` 可在临时目录模拟两台主机，无需启动服务。
+**日常查看组网与同步进度：**
+```bash
+easync              # 立即触发扫描，合并显示 easytier-cli peer 与各节点同步完成度
+syncthing browser   # 打开本机 127.0.0.1:8384 Web 面板
+```
 
 ## 作为下游 Flake 框架引用
 

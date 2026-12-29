@@ -66,7 +66,7 @@
       ipv4 = "10.144.144.2/24";
       peers = ["wss://app.bigdogbarks.top"];
       peerSecrets = ["peer_pc"];
-      relayTunnel = "sh-tunnel";
+      relayTunnel = "lap-tunnel";
     };
 
     # 安全测试

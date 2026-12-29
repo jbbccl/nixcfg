@@ -93,9 +93,9 @@ Shared host presets live under `profile/` using `lib.mkDefault`. Profile files a
 
 Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
 
-`daily` defaults `features.sync.enable` to true. Applications declare only the type and default home-relative path of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants access via `hosts` (working directories) and `storeOnly` (readable replicas excluded from `syncctl`) and resolves peer addresses from EasyTier. Both lists default to empty.
+`daily` defaults `features.sync.enable` to true. Participating hosts import `host/sync.nix`, which declares `features.sync.shares.<id>` (`path`, `hosts`, optional `ignorePatterns`) for peer-to-peer Syncthing `sendreceive` sync (with staggered 30-day versioning) and resolves peer addresses from EasyTier. `easync` triggers an immediate Syncthing scan and prints `easytier-cli peer` alongside per-folder and per-peer sync completion.
 
-Run `nix run .#sync-id` as the user to stage the host's public DER certificate (`.crt`) and SOPS-encrypted private key (`.key`). Nix derives the device ID from the certificate. Never set an ID in host configuration. Test in temporary homes with `python3 features/network/sync/test_sync.py` and `bash features/network/sync/test_id.sh` (requires Nix, Syncthing, OpenSSL, SOPS and age).
+Run `nix run .#sync-id` as the user to stage the host's public PEM certificate (`syncthing-<host>.pem` with `# <device-id>` header) and SOPS-encrypted private key (`syncthing-<host>.key`). Nix reads the device ID directly from `.pem`. Test with `bash features/network/sync/test_id.sh` and `bash features/network/sync/test_easync.sh` (requires Nix, Syncthing, SOPS, age, jq and curl).
 
 There are four targets, all x86_64-linux:
 

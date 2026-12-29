@@ -50,36 +50,56 @@ self: let
     }
   ];
   offline = evaluate [{features.hmcl.enable = true; features.vnc.enable = true;}];
-  withSync = name: paired: (self.lib.mkSystem name [
+  testDeviceId = "H4M26G3-FBSTENC-GL4UBVA-A4UQW3W-QRZK7G7-JJJGLR4-IBJUHTL-IQU3LQB";
+  testCert = builtins.toFile "syncthing-test.pem" ''
+    # ${testDeviceId}
+    -----BEGIN CERTIFICATE-----
+    dGVzdA==
+    -----END CERTIFICATE-----
+  '';
+  testKey = builtins.toFile "syncthing-test.key" ''{"data":"ENC[test]","sops":{}}'';
+  mkSync = extra: (self.lib.mkSystem "test" [
     self.nixosModules.common
     {
+      fileSystems."/" = {
+        device = "/dev/null";
+        fsType = "ext4";
+      };
+      boot.loader.grub.devices = ["nodev"];
       features.easytier.enable = true;
-      features.codex.enable = name == "test";
-      features.dsh.enable = name == "test";
+      features.codex.enable = true;
+      features.dsh.enable = true;
       features.sync = {
         enable = true;
-        deviceId = "${name}-device";
-        peers = lib.optionalAttrs paired {
-          test = {id = "test-device"; address = "192.0.2.2";};
-          pc = {id = "pc-device"; address = "192.0.2.1";};
-          cache = {id = "cache-device"; address = "192.0.2.3";};
-        };
-        shares.codex.hosts = ["test" "pc"];
+        certFile = testCert;
+        keyFile = testKey;
         shares.world = {
-          hosts = ["test" "pc" "pending"];
-          storeOnly = ["cache"];
-        } // lib.optionalAttrs (name == "test") {
-          type = "snapshot";
-          path = "Games/world";
+          path = "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
+          hosts = ["test" "pc" "hjl" "pending"];
+          ignorePatterns = ["session.lock"];
         };
-      };
+      } // extra;
     }
   ]).config;
-  sync = withSync "test" true;
-  cache = withSync "cache" true;
-  unpaired = withSync "test" false;
-  hasSyncctl = c: lib.any (p: lib.getName p == "syncctl") c.home-manager.users.${c.core.user.username}.home.packages;
+  sync = mkSync {
+    peers = {
+      pc = {id = "PA7T43O-M7HCA3I-A2P7Y5Z-E2IS4GO-36CMFE5-AH7CSKN-6EUNQQ2-BPLLHAB"; address = "192.0.2.1";};
+      hjl = {id = "ZVEJGE7-HKZW2KZ-HMGGVB5-HFHFKKX-27VMPOJ-TUZ55LV-3RPRNGC-FDPIQQR"; address = "192.0.2.3";};
+    };
+  };
+  unpaired = mkSync {};
+  badHalf = mkSync {keyFile = "/nonexistent-syncthing.key";};
+  badPem = mkSync {certFile = builtins.toFile "bad.pem" "-----BEGIN CERTIFICATE-----\n";};
+  badPath = mkSync {
+    shares.world = {
+      path = "../escape";
+      hosts = ["test" "pc"];
+    };
+  };
+  assertionsPass = c: lib.all (a: a.assertion) c.assertions;
+  hasPkg = name: c: lib.any (p: lib.getName p == name) c.home-manager.users.${c.core.user.username}.home.packages;
   iso = self.nixosConfigurations.install-iso;
+  lap = self.nixosConfigurations.lap.config;
   inherit (iso.pkgs) lib;
   report = import ./matrix.nix {
     root = self.outPath;
@@ -100,25 +120,29 @@ in
   assert !(lib.elem 25565 manual.networking.firewall.allowedTCPPorts);
   assert !(lib.elem 25565 manual.networking.firewall.allowedUDPPorts);
   assert !dev.services.syncthing.enable && !iso.config.features.sync.enable;
+  assert assertionsPass sync && assertionsPass unpaired;
+  assert !(assertionsPass badHalf) && !(assertionsPass badPem) && !(assertionsPass badPath);
   assert !unpaired.services.syncthing.enable && !(unpaired.networking.firewall.interfaces ? easytier0);
   assert !(unpaired.sops.secrets ? syncthing-key);
-  assert lib.hasSuffix "-syncthing-test.pem" sync.services.syncthing.cert;
+  assert sync.features.sync.deviceId == testDeviceId;
+  assert sync.services.syncthing.enable;
+  assert sync.services.syncthing.cert == testCert;
   assert sync.services.syncthing.key == sync.sops.secrets.syncthing-key.path;
-  assert sync.sops.secrets.syncthing-key.sopsFile == "${sync.secrets.path}/syncthing-test.key";
+  assert sync.sops.secrets.syncthing-key.sopsFile == testKey;
   assert sync.sops.secrets.syncthing-key.format == "binary";
-  assert builtins.attrNames sync.services.syncthing.settings.devices == ["cache" "pc"];
-  assert sync.features.sync.shares.codex.path == ".codex/sessions";
-  assert sync.features.sync.shares.dsh.path == ".dsh/sessions" && sync.features.sync.shares.dsh.hosts == [];
-  assert hasSyncctl unpaired && !hasSyncctl cache;
-  assert builtins.attrNames sync.services.syncthing.settings.folders == ["codex" "world"];
-  assert sync.services.syncthing.settings.folders.codex.devices == ["pc"];
-  assert sync.services.syncthing.settings.folders.world.devices == ["pc" "cache"];
+  assert sync.services.syncthing.configDir == "/home/e/.local/state/syncthing";
+  assert lib.hasPrefix "${iso.pkgs.coreutils}/bin/mkdir -p " (builtins.head sync.systemd.services.syncthing.serviceConfig.ExecStartPre);
+  assert builtins.attrNames sync.services.syncthing.settings.devices == ["hjl" "pc"];
+  assert sync.features.sync.shares == {world = sync.features.sync.shares.world;};
+  assert hasPkg "easync" sync && hasPkg "easync" unpaired && !(hasPkg "syncctl" sync);
+  assert builtins.attrNames sync.services.syncthing.settings.folders == ["world"];
+  assert sync.services.syncthing.settings.folders.world.devices == ["pc" "hjl"];
   assert sync.services.syncthing.settings.folders.world.type == "sendreceive";
-  assert builtins.attrNames cache.services.syncthing.settings.folders == ["world"];
-  assert cache.services.syncthing.settings.folders.world.devices == ["test" "pc"];
-  assert cache.services.syncthing.settings.folders.world.type == "receiveonly";
-  assert lib.hasSuffix "/.local/share/syncctl/world" sync.services.syncthing.settings.folders.world.path;
+  assert sync.services.syncthing.settings.folders.world.path == "/home/e/Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
+  assert sync.services.syncthing.settings.folders.world.ignorePatterns == ["session.lock"];
+  assert sync.services.syncthing.settings.folders.world.versioning.type == "staggered";
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
+  assert lap.features.easytier.relayTunnel == "lap-tunnel";
   assert legacy.features.go.enable && !legacy.features.rust.enable;
   assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
   assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave-origin";

@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  options,
   pkgs,
   username,
   ...
@@ -12,13 +11,6 @@ in {
   options.features.codex.enable = lib.mkEnableOption "OpenAI Codex CLI";
 
   config = lib.mkIf cfg.enable {
-    features = lib.optionalAttrs (options ? features.sync) {
-      sync.shares.codex = {
-        type = "collection";
-        path = lib.mkDefault ".codex/sessions";
-      };
-    };
-
     security.allowUserNamespaces = true;
 
     environment.etc."codex/config.toml".text = ''
