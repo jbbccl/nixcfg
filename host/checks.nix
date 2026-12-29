@@ -134,7 +134,8 @@ in
   assert !(lib.elem 25565 manual.networking.firewall.allowedUDPPorts);
   assert !dev.services.syncthing.enable && !iso.config.features.sync.enable;
   assert assertionsPass sync && assertionsPass directWorld && assertionsPass unpaired;
-  assert !(assertionsPass badHalf) && !(assertionsPass badPem) && !(assertionsPass badPath);
+  assert !(assertionsPass badHalf) && badHalf.features.sync.deviceId == null;
+  assert !(assertionsPass badPem) && !(assertionsPass badPath);
   assert !(assertionsPass badOverlap) && !(assertionsPass badReserved) && !(assertionsPass badMissingPath);
   assert !unpaired.services.syncthing.enable && !(unpaired.networking.firewall.interfaces ? easytier0);
   assert !(unpaired.sops.secrets ? syncthing-key);

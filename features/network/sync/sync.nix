@@ -13,11 +13,11 @@
   hasCert = builtins.pathExists cfg.certFile;
   hasKey = builtins.pathExists cfg.keyFile;
   parsedId =
-    if hasCert
-    then builtins.match "# ([A-Z2-7]{7}(-[A-Z2-7]{7}){7})\n-----BEGIN CERTIFICATE-----\n.*" (builtins.readFile cfg.certFile)
+    if hasCert && hasKey
+    then builtins.match "# ([A-Z2-7]{7}(-[A-Z2-7]{7}){7})\n-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+\n-----END CERTIFICATE-----\n?" (builtins.readFile cfg.certFile)
     else null;
   deviceId = if parsedId != null then builtins.head parsedId else null;
-  hasIdentity = hasCert && hasKey && deviceId != null;
+  hasIdentity = deviceId != null;
   safePath = p:
     p != null
     && !(lib.hasPrefix "/" p)
@@ -45,7 +45,7 @@
     then cfg.certFile
     else "${/. + cfg.certFile}";
   easyncConfig = pkgs.writeText "easync.json" (builtins.toJSON {
-    inherit hostName ready hasIdentity;
+    inherit hostName ready hasIdentity sharePaths;
     zstdShares = lib.mapAttrs (_: s: {
       inherit (s) path ignorePatterns keep;
     }) (lib.filterAttrs (_: s: s.mode == "zstd") localShares);

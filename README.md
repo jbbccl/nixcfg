@@ -1,54 +1,33 @@
-# nixcfg — 模块化 NixOS 配置
+# nixcfg
 
-功能实现在模块中，共同默认值放在预设中，单台机器的选择放在 `host/<name>/configuration.nix`。
+## 配置主机
 
-## 目录分层
-
-- `core/`：主用户`core.user.username`与分辨率
-- `features/`：按用途组织的可选功能
-- `profile/`：共享预设
-- `host/`：`common.nix` 注册能力
-- `secrets/__secrets__.nix`：管理 sops 密钥与 age 配置
-
-## 查看和调整配置
+在 `host/<主机名>/configuration.nix` 中设置功能开关，例如 `features.codex.enable = true;`。
 
 ```bash
-nix run .#matrix
-nix run .#explain -- pc cloudflared
+nix run .#matrix                  # 查看各主机的功能开关
+nix run .#explain -- pc cloudflared  # 查询某项配置来自哪里
 nix eval --raw .#checks.x86_64-linux.features.drvPath
+nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 ```
 
-### 主机只写差异
+## 同步
 
-功能统一使用 `features.<名称>.enable`。主机导入 `lite`、`daily` 和 `dev`，每个默认值都可单独覆盖。
+首次使用时，在每台参与主机的仓库根目录以普通用户运行 `nix run .#sync-id`。提交已暂存的身份文件，让各机更新到包含双方身份的配置并应用。
 
+用 `easync` 查看连接和同步进度。AI 会话自动同步。交接 Minecraft 存档前先退出游戏，等传输完成再在另一台机器拉取。
 
-## 主机同步
+| 操作 | 命令 |
+| --- | --- |
+| 在原机发布存档 | `easync push minecraft` |
+| 在另一台机器接收 | `easync pull minecraft` |
+| 查看版本前缀 | `easync list minecraft` |
+| 导出副本到新目录 | `easync export minecraft <前缀> ~/world-copy` |
+| 恢复旧存档并发布为新版本 | `easync restore minecraft <前缀>` |
 
-`daily` 默认启用同步功能。三台日用机导入 [host/sync.nix](host/sync.nix)，按资源自由选择同步方案（`features.sync.shares.<id>.mode`）：
-- `"direct"` 用于已启用的 `agy`、`codex`、`dsh` 会话，由 Syncthing 实时同步，保留 30 天阶梯历史版本。
-- `"zstd"` 用于 `minecraft` 存档，整包交接。默认沿版本关系保留最近 5 个不同的压缩包，另保护分支顶端和本机当前版本。清理会跳过尚未收到清单的包。
+[配置共享、处理分叉和迁移存档](features/network/sync/README.md)
 
-从 `direct` 切换到 `zstd` 时，先退出游戏，将非空的 `.stversions` 和需要保留的忽略项移到存档目录外。发现这些文件时，`pull` 和 `restore` 会停止替换，即使指定了 `--discard-local`。
-
-**各参与主机首次启用前初始化身份并提交仓库（出现已配对对端后自动启动 `syncthing`）：**
-```bash
-nix run .#sync-id
-```
-
-**日常查看组网与收发快照：**
-```bash
-easync                        # 合并显示 easytier-cli peer、Syncthing 进度与快照状态
-easync push [minecraft]       # 打包发布 zstd 快照并自动清理超额旧包
-easync pull [minecraft]       # 拉取快照（遇本地误开未提交变动或双端分叉自动拦截提示）
-easync list [minecraft]       # 查看保留的历史快照
-easync restore minecraft <id> # 回滚到指定历史快照
-syncthing browser             # 打开本机 127.0.0.1:8384 Web 面板
-```
-
-## 作为下游 Flake 框架引用
-
-`flake.nix` 导出了 `lib.mkSystem` 与 `nixosModules.{common, lite, daily, dev, allin}`，独立个人仓库可直接作为底座引用，无需重复锁 `nixpkgs` / `home-manager` / `sops-nix`：
+## 在下游 Flake 中使用
 
 ```nix
 {
@@ -65,7 +44,7 @@ syncthing browser             # 打开本机 127.0.0.1:8384 Web 面板
 }
 ```
 
-下游主机的 `configuration.nix` 只需声明 `core.user.username`、`secrets.path = ./secrets;` 以及各自的硬件和模块开关；同步上游更新时执行：
+在主机配置中设置 `core.user.username`、`secrets.path` 和硬件配置。更新并应用时运行以下命令。
 
 ```bash
 nix flake update nixcfg

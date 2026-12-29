@@ -68,7 +68,7 @@
         type = "app";
         program = nixpkgs.lib.getExe (pkgs.writeShellApplication {
           name = "sync-id";
-          runtimeInputs = with pkgs; [syncthing sops jq gnused coreutils diffutils gitMinimal];
+          runtimeInputs = with pkgs; [syncthing openssl sops jq gnused coreutils diffutils gitMinimal];
           text = builtins.readFile ./features/network/sync/id.sh;
         });
       };

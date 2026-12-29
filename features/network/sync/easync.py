@@ -81,10 +81,10 @@ class SyncthingAPI:
         return json.loads(body) if body else None
 
 
-def try_rescan(home, folder_id=None):
+def try_rescan(home, folder_id):
     try:
         api = SyncthingAPI(home)
-        q = f"?folder={urllib.parse.quote(folder_id, safe='')}" if folder_id else ""
+        q = f"?folder={urllib.parse.quote(folder_id, safe='')}"
         api.call("POST", f"/rest/db/scan{q}", timeout=3)
     except Exception:
         pass
@@ -158,7 +158,9 @@ def pack_zstd(root, entries, dst):
 
 
 def install_zstd(archive, expected_tree, target, patterns, live_tree):
-    real_target = target.resolve() if target.is_symlink() else target
+    if live_tree is None:
+        require(not os.path.lexists(target), f"目标已存在: {target}")
+    real_target = target.resolve() if live_tree is not None and target.is_symlink() else target
     real_target.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".easync-", dir=real_target.parent))
     try:
@@ -186,7 +188,7 @@ def install_zstd(archive, expected_tree, target, patterns, live_tree):
         shutil.rmtree(stage)
 
 
-def load_history(store, saved):
+def load_history(store, saved=None):
     records = {}
     if store.exists():
         for p in store.iterdir():
@@ -206,11 +208,11 @@ def load_history(store, saved):
                 f"非法快照元数据: {p}",
             )
             records[p.stem] = rec
+    require(saved is None or saved in records, f"本机版本 {saved} 的清单缺失，请先恢复清单或等待同步")
     all_parents = {x for r in records.values() for x in r["parents"]}
     require(all_parents <= records.keys(), "快照元数据正在同步中，请稍候重试")
     heads = sorted(records.keys() - all_parents, key=lambda k: (records[k]["time"], k), reverse=True)
-    cur = saved if saved in records else None
-    return records, heads, cur
+    return records, heads
 
 
 def publish_record(store, host, parents, archive_hash, tree_hash):
@@ -274,9 +276,14 @@ def confirm_discard(ident, target_rec, force):
     require(ans == "discard", "已取消，保留本地未提交改动")
 
 
+def archive_intact(store, archive_hash):
+    path = store / f"{archive_hash}.tar.zst"
+    return path.is_file() and sha256_file(path) == archive_hash
+
+
 def verify_archive_ready(store, archive_hash):
     zst = store / f"{archive_hash}.tar.zst"
-    require(zst.is_file(), "快照包正在通过 Syncthing 传输中，请稍候（可运行 easync 查看进度）")
+    require(zst.is_file(), "快照包缺失，可能已清理或仍在传输中")
     require(sha256_file(zst) == archive_hash, f"快照包校验失败: {zst}")
     return zst
 
@@ -302,10 +309,6 @@ def cmd_status(home, cfg):
         try:
             api = SyncthingAPI(home)
             my_id = api.call("GET", "/rest/system/status")["myID"]
-            try:
-                api.call("POST", "/rest/db/scan", timeout=5)
-            except Exception:
-                pass
             conns = api.call("GET", "/rest/system/connections").get("connections", {})
             devs = {d["deviceID"]: (d.get("name") or d["deviceID"][:7]) for d in api.call("GET", "/rest/config/devices")}
             folders = api.call("GET", "/rest/config/folders")
@@ -347,9 +350,9 @@ def cmd_status(home, cfg):
         for ident, s in zstd_shares.items():
             store = home / ".local/share/easync" / ident
             state_file = home / ".local/state/easync" / f"{ident}.head"
-            saved = state_file.read_text().strip() if state_file.is_file() else None
             try:
-                records, heads, cur = load_history(store, saved)
+                cur = state_file.read_text().strip() if state_file.is_file() else None
+                records, heads = load_history(store, cur)
                 live_tree, _ = scan_tree(home / s["path"], s["ignorePatterns"])
                 base_tree = records[cur]["tree"] if cur else None
                 flags = []
@@ -358,8 +361,13 @@ def cmd_status(home, cfg):
                 elif len(heads) == 1 and heads[0] != cur:
                     h = heads[0]
                     flags.append(f"待拉取 pull ({h[:12]} from {records[h]['host']})")
-                if live_tree is not None and live_tree != base_tree:
+                if live_tree is None:
+                    flags.append("工作目录不存在")
+                elif live_tree != base_tree:
                     flags.append("本地已修改 modified")
+                if cur in heads and not archive_intact(store, records[cur]["archive"]):
+                    flags.append("当前快照包缺失或损坏")
+                    rc = 1
                 if not flags:
                     flags.append("clean")
                 print(f"{ident}  local: {(cur or '-')[:12]}  {' | '.join(flags)}")
@@ -371,11 +379,10 @@ def cmd_status(home, cfg):
 
 def run_zstd_op(args, home, cfg, ident, share):
     store = home / ".local/share/easync" / ident
-    store.mkdir(parents=True, exist_ok=True)
     state_file = home / ".local/state/easync" / f"{ident}.head"
-    saved = state_file.read_text().strip() if state_file.is_file() else None
-    records, heads, cur = load_history(store, saved)
-    base_tree = records[cur]["tree"] if cur else None
+    cur = state_file.read_text().strip() if state_file.is_file() else None
+    records, heads = load_history(store, None if args.cmd in ("list", "export") else cur)
+    base_tree = records[cur]["tree"] if cur in records else None
     root = home / share["path"]
     patterns = share["ignorePatterns"]
     keep = int(share.get("keep", 5))
@@ -383,92 +390,98 @@ def run_zstd_op(args, home, cfg, ident, share):
     if args.cmd == "list":
         for k in sorted(records.keys(), key=lambda x: (records[x]["time"], x), reverse=True):
             r = records[k]
-            cached = "cached" if (store / f"{r['archive']}.tar.zst").is_file() else "pruned"
+            cached = "cached" if (store / f"{r['archive']}.tar.zst").is_file() else "missing"
             mark = "*" if k in heads else " "
             loc = "local" if k == cur else ""
             print(f"{k[:12]}  {r['host']}  {r['time']}  {cached}  {mark} {loc}".rstrip())
         return
 
     if args.cmd == "push":
+        require(not heads or heads == [cur], "存在远端新快照或分叉，请先 easync pull")
         tree_hash, entries = scan_tree(root, patterns)
         require(tree_hash is not None and entries, f"目录不存在或为空: {root}")
-        if tree_hash == base_tree and cur in heads and len(heads) <= 1:
+        if tree_hash == base_tree and archive_intact(store, records[cur]["archive"]):
             print(f"{ident}: 无新改动 (unchanged)")
             return
-        require(len(heads) <= 1 and (not heads or cur == heads[0]), "存在远端新快照或分叉，请先 easync pull")
+        store.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=store.parent) as tmp:
             staged_tar = Path(tmp) / "pack.tar.zst"
             pack_zstd(root, entries, staged_tar)
             require(scan_tree(root, patterns)[0] == tree_hash, "打包期间目录仍在变化，请先退出游戏后重试")
             archive_hash = sha256_file(staged_tar)
-            final_tar = store / f"{archive_hash}.tar.zst"
-            if not final_tar.exists():
-                staged_tar.replace(final_tar)
-        parents = [cur] if cur else []
-        ver = publish_record(store, cfg["hostName"], parents, archive_hash, tree_hash)
-        records, heads, _ = load_history(store, ver)
+            staged_tar.replace(store / f"{archive_hash}.tar.zst")
+        if tree_hash == base_tree and archive_hash == records[cur]["archive"]:
+            try_rescan(home, f"easync-{ident}")
+            print(f"{ident} repaired {cur[:12]}")
+            return
+        ver = publish_record(store, cfg["hostName"], heads, archive_hash, tree_hash)
+        records, heads = load_history(store, ver)
         prune_archives(store, records, heads, ver, keep)
         save_head(state_file, ver)
         try_rescan(home, f"easync-{ident}")
         print(f"{ident} pushed {ver[:12]}")
         return
 
+    require(heads, "尚无可用快照")
     if args.cmd == "pull":
-        require(heads, "尚无可用快照")
-        if len(heads) == 1:
-            chosen = heads[0]
-        else:
-            prefix = args.choose
-            if not prefix:
-                print(f"{ident}: 检测到双端离线分叉，请选择要保留的完整存档快照：")
-                for i, h in enumerate(heads, 1):
-                    r = records[h]
-                    print(f"  [{i}] {h[:12]}  {r['host']}  {r['time']}")
-                sel = input("输入序号或版本前缀（回车取消）: ").strip()
-                require(sel, "存在分叉，未作选择已取消")
-                prefix = heads[int(sel) - 1] if sel.isdigit() and 1 <= int(sel) <= len(heads) else sel
-            matches = [h for h in heads if h.startswith(prefix)]
-            require(len(matches) == 1, f"分叉顶端不存在或前缀不唯一: {prefix}")
-            chosen = matches[0]
+        prefix = args.choose
+        if prefix is None and len(heads) > 1:
+            print(f"{ident}: 检测到双端离线分叉，请选择要保留的完整存档快照：")
+            for i, h in enumerate(heads, 1):
+                r = records[h]
+                print(f"  [{i}] {h[:12]}  {r['host']}  {r['time']}")
+            sel = input("输入序号或版本前缀（回车取消）: ").strip()
+            require(sel, "存在分叉，未作选择已取消")
+            prefix = heads[int(sel) - 1] if sel.isdecimal() and 1 <= int(sel) <= len(heads) else sel
+        if prefix is None:
+            prefix = heads[0]
+        candidates = heads
+    else:
+        if args.cmd == "restore":
+            require(len(heads) == 1, "存在分叉，请先 easync pull 选择版本，或用 easync export 导出副本")
+        prefix = args.version
+        candidates = records
 
-        rec = records[chosen]
-        zst = verify_archive_ready(store, rec["archive"])
-        live_tree, _ = scan_tree(root, patterns)
-        dirty = live_tree is not None and live_tree != base_tree and live_tree != rec["tree"]
-        if dirty:
-            confirm_discard(ident, rec, args.discard_local)
-
-        if live_tree != rec["tree"]:
-            install_zstd(zst, rec["tree"], root, patterns, live_tree)
-
-        if len(heads) > 1:
-            chosen = publish_record(store, cfg["hostName"], heads, rec["archive"], rec["tree"])
-            records, heads, _ = load_history(store, chosen)
-            try_rescan(home, f"easync-{ident}")
-        prune_archives(store, records, heads, chosen, keep)
-        save_head(state_file, chosen)
-        print(f"{ident} -> {chosen[:12]} ({rec['host']})")
+    matches = [k for k in candidates if k.startswith(prefix)]
+    require(prefix and len(matches) == 1, f"候选版本不存在或前缀不唯一: {prefix}")
+    chosen = matches[0]
+    rec = records[chosen]
+    zst = verify_archive_ready(store, rec["archive"])
+    if args.cmd == "export":
+        target = args.destination.expanduser()
+        require(not os.path.lexists(target), f"导出路径已存在: {target}")
+        target = target.resolve()
+        protected = [store.parent, state_file.parent, home / ".local/state/syncthing"]
+        paths = cfg.get("sharePaths") or [s["path"] for s in cfg["zstdShares"].values()]
+        protected.extend(home / path for path in paths)
+        for path in protected:
+            resolved = path.resolve()
+            require(not (target.is_relative_to(resolved) or resolved.is_relative_to(target)),
+                    f"导出目标与同步目录或状态目录重叠: {path}")
+        install_zstd(zst, rec["tree"], target, patterns, None)
+        print(f"{ident} exported {chosen[:12]} -> {target}")
         return
 
     if args.cmd == "restore":
-        matches = [k for k in records if k.startswith(args.version)]
-        require(len(matches) == 1, f"版本不存在或前缀不唯一: {args.version}")
-        target_key = matches[0]
-        rec = records[target_key]
-        zst = store / f"{rec['archive']}.tar.zst"
-        require(zst.is_file(), f"该历史快照包已被清理或尚未传完: {target_key[:12]}")
-        require(sha256_file(zst) == rec["archive"], f"快照包校验失败: {zst}")
-        live_tree, _ = scan_tree(root, patterns)
-        if live_tree is not None and live_tree != base_tree and live_tree != rec["tree"]:
-            confirm_discard(ident, rec, args.discard_local)
-        if live_tree != rec["tree"]:
-            install_zstd(zst, rec["tree"], root, patterns, live_tree)
-        ver = publish_record(store, cfg["hostName"], heads or ([cur] if cur else []), rec["archive"], rec["tree"])
-        records, heads, _ = load_history(store, ver)
-        prune_archives(store, records, heads, ver, keep)
-        save_head(state_file, ver)
+        print(f"{ident}: 将恢复 {chosen[:12]} 并发布为新版本")
+    live_tree, _ = scan_tree(root, patterns)
+    if live_tree is not None and live_tree != base_tree and live_tree != rec["tree"]:
+        confirm_discard(ident, rec, args.discard_local)
+    if live_tree != rec["tree"]:
+        install_zstd(zst, rec["tree"], root, patterns, live_tree)
+
+    publish = args.cmd == "restore" or len(heads) > 1
+    if publish:
+        chosen = publish_record(store, cfg["hostName"], heads, rec["archive"], rec["tree"])
+        records, heads = load_history(store, chosen)
+    prune_archives(store, records, heads, chosen, keep)
+    save_head(state_file, chosen)
+    if publish:
         try_rescan(home, f"easync-{ident}")
-        print(f"{ident} restored {ver[:12]}")
+    if args.cmd == "restore":
+        print(f"{ident} restored {chosen[:12]}")
+    else:
+        print(f"{ident} -> {chosen[:12]} ({rec['host']})")
 
 
 def main():
@@ -482,11 +495,16 @@ def main():
         p.add_argument("id", nargs="?")
         if name == "pull":
             p.add_argument("--discard-local", action="store_true", help="丢弃本地未提交改动并覆盖")
-            p.add_argument("--choose", metavar="PREFIX", help="分叉时直接指定要保留的版本前缀")
-    rp = sub.add_parser("restore")
+            p.add_argument("--choose", metavar="PREFIX", help="指定要保留的分支顶端版本前缀")
+    rp = sub.add_parser("restore", help="恢复历史快照并发布为新版本")
     rp.add_argument("id")
     rp.add_argument("version")
     rp.add_argument("--discard-local", action="store_true")
+
+    ep = sub.add_parser("export", help="导出历史快照到全新目录")
+    ep.add_argument("id")
+    ep.add_argument("version")
+    ep.add_argument("destination", type=Path)
 
     args = parser.parse_args()
     home = Path.home()
@@ -509,7 +527,7 @@ def main():
         for ident in ([args.id] if args.id else list(zstd_shares)):
             try:
                 run_zstd_op(args, home, cfg, ident, zstd_shares[ident])
-            except (OSError, ValueError, RuntimeError, EOFError, subprocess.CalledProcessError) as exc:
+            except (OSError, ValueError, RuntimeError, EOFError, tarfile.TarError, subprocess.CalledProcessError) as exc:
                 print(f"{ident}: {exc}", file=sys.stderr)
                 failed = True
     return int(failed)

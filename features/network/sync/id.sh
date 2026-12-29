@@ -7,6 +7,7 @@ umask 077
 host=$(< /proc/sys/kernel/hostname)
 dest="secrets/$(id -un)/syncthing-$host"
 dir="${STCONFDIR:-$HOME/.local/state/syncthing}"
+unset STCONFDIR STDATADIR
 if [[ ! -f .sops.yaml || ! -d ${dest%/*} || ! $host =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*$ ]]; then
   echo "请在配置仓库根目录运行，检查主机名和用户密钥目录" >&2
   exit 1
@@ -15,6 +16,25 @@ fi
 tmp=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/sync-id.XXXXXXXX")
 stage=""
 trap 'rm -rf -- "$tmp" ${stage:+"$stage"}' EXIT
+
+check_cert() {
+  local file=$1 header
+  header=$(head -n 1 "$file")
+  if [[ $header =~ ^#\ [A-Z2-7]{7}(-[A-Z2-7]{7}){7}$ ]]; then
+    printf '%s\n' "$header" > "$tmp/check.pem"
+  elif [[ $file == "$dest.pem" ]]; then
+    echo "$file 证书头格式无效" >&2
+    exit 1
+  else
+    : > "$tmp/check.pem"
+  fi
+  openssl x509 -in "$file" -out "$tmp/body.pem"
+  cat "$tmp/body.pem" >> "$tmp/check.pem"
+  if ! cmp -s "$file" "$tmp/check.pem"; then
+    echo "$file 必须只包含单个规范 PEM 证书" >&2
+    exit 1
+  fi
+}
 
 if [[ -e $dest.pem || -e $dest.key || -L $dest.pem || -L $dest.key ]]; then
   if [[ ! -f $dest.key || ! -s $dest.key || ! -f $dest.pem || -L $dest.key || -L $dest.pem ]]; then
@@ -25,10 +45,7 @@ if [[ -e $dest.pem || -e $dest.key || -L $dest.pem || -L $dest.key ]]; then
     echo "$dest.key 不是有效的 SOPS 加密文件" >&2
     exit 1
   fi
-  if [[ ! $(sed -n '1p' "$dest.pem") =~ ^#\ [A-Z2-7]{7}(-[A-Z2-7]{7}){7}$ || $(sed -n '2p' "$dest.pem") != "-----BEGIN CERTIFICATE-----" ]]; then
-    echo "$dest.pem 证书头格式无效" >&2
-    exit 1
-  fi
+  check_cert "$dest.pem"
 fi
 
 if [[ ! -e $dir/cert.pem && ! -e $dir/key.pem && ! -L $dir/cert.pem && ! -L $dir/key.pem ]]; then
@@ -48,7 +65,7 @@ for path in "$dir/cert.pem" "$dir/key.pem"; do
 done
 
 id=$(syncthing --home="$dir" device-id)
-sed '1{/^# /d}' "$dir/cert.pem" > "$tmp/body.pem"
+check_cert "$dir/cert.pem"
 if [[ -e $dest.pem ]]; then
   if [[ $(head -n 1 "$dest.pem") != "# $id" ]] || ! sed '1d' "$dest.pem" | cmp -s - "$tmp/body.pem"; then
     echo "$dest.pem 与本机 $dir 身份不一致" >&2

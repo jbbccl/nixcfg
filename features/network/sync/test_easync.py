@@ -36,6 +36,7 @@ def write_cfg(home, *, host, ready=False, has_id=True, keep=3):
         "hostName": host,
         "ready": ready,
         "hasIdentity": has_id,
+        "sharePaths": ["Game/world", ".codex/sessions"],
         "zstdShares": {
             "minecraft": {
                 "path": "Game/world",
@@ -74,7 +75,7 @@ def stub_et(home, ok=True):
     et.chmod(0o755)
 
 
-def test_standby_and_live_status():
+def test_standby_status():
     with TemporaryDirectory() as tmp:
         home = Path(tmp) / "lap"
         home.mkdir()
@@ -95,7 +96,11 @@ def test_standby_and_live_status():
         out = run(home, fail=True)
         assert "[EasyTier]" in out and "[Syncthing]" in out
 
-        # 4. Live Syncthing daemon over Unix socket with special-char API key + paused folder
+
+def test_live_status():
+    with TemporaryDirectory() as tmp:
+        home = Path(tmp) / "lap"
+        home.mkdir()
         stub_et(home, ok=True)
         write_cfg(home, host="lap", ready=True, has_id=True)
         st_dir = home / ".local/state/syncthing"
@@ -155,6 +160,7 @@ def test_standby_and_live_status():
                 "devices": [{"deviceID": my_id}, {"deviceID": peer_id}],
             })
             (world / "rollout.jsonl").write_text("{}\n")
+            post("/rest/db/scan?folder=codex", {})
 
             out = run(home, extra_env={"STGUIADDRESS": f"unix://{sock}"})
             assert "codex" in out and "Up to Date (1 files)" in out
@@ -169,6 +175,38 @@ def sync_stores(src, dst):
     s = ".local/share/easync"
     if (src / s).exists():
         shutil.copytree(src / s, dst / s, dirs_exist_ok=True)
+
+
+def test_archive_repair():
+    with TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        stub_et(home)
+        write_cfg(home, host="lap")
+        world = home / "Game/world"
+        world.mkdir(parents=True)
+        (world / "level.dat").write_text("v1")
+        run(home, "push")
+        store = home / ".local/share/easync/minecraft"
+        state = home / ".local/state/easync/minecraft.head"
+        version = state.read_text()
+        archive, = store.glob("*.tar.zst")
+        original = archive.read_bytes()
+        for damage in (None, b"broken"):
+            if damage is None:
+                archive.unlink()
+            else:
+                archive.write_bytes(damage)
+            assert "快照包" in run(home, "status", fail=True)
+            run(home, "push")
+            assert archive.read_bytes() == original and state.read_text() == version
+        shutil.rmtree(world)
+        assert "工作目录不存在" in run(home, "status")
+        run(home, "pull")
+        assert (world / "level.dat").read_text() == "v1"
+        (store / f"{version}.json").unlink()
+        for cmd in ("push", "pull", "status"):
+            assert "本机版本" in run(home, cmd, fail=True)
+        assert state.read_text() == version and not list(store.glob("*.json"))
 
 
 def test_archive_retention():
@@ -290,6 +328,50 @@ def test_zstd_handoff_dirty_fork_gc_restore():
         run(lap, "push", "minecraft", fail=True)
 
 
+def test_choose_restore_export():
+    import easync
+
+    with TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        write_cfg(home, host="lap")
+        world = home / "Game/world"
+        world.mkdir(parents=True)
+        data = world / "level.dat"
+        data.write_text("old")
+        run(home, "push", "minecraft")
+        state = home / ".local/state/easync/minecraft.head"
+        store = home / ".local/share/easync/minecraft"
+        old = state.read_text().strip()
+        data.write_text("new")
+        run(home, "push", "minecraft")
+        current = state.read_text()
+        for prefix in ("", "invalid", old):
+            run(home, "pull", "minecraft", "--choose", prefix, "--discard-local", fail=True)
+        run(home, "pull", "minecraft", "--choose", current[:12])
+
+        rec = json.loads((store / f"{old}.json").read_text())
+        easync.publish_record(store, "pc", [old], rec["archive"], rec["tree"])
+        before = set(store.iterdir())
+        assert "分叉" in run(home, "restore", "minecraft", old, fail=True)
+        dest = home / "copy"
+        run(home, "export", "minecraft", old[:12], dest)
+        assert (dest / "level.dat").read_text() == "old"
+        alias = home / "alias"
+        alias.symlink_to(world)
+        broken = home / "broken"
+        broken.symlink_to(home / "absent")
+        for target in (dest, data, broken, alias / "copy", store.parent / "copy", state.parent / "copy",
+                       home / ".codex/sessions/copy", home / ".local/state/syncthing/copy"):
+            run(home, "export", "minecraft", current, target, fail=True)
+        assert broken.is_symlink() and not (home / "absent").exists()
+        assert (dest / "level.dat").read_text() == "old"
+        assert state.read_text() == current and set(store.iterdir()) == before
+        assert data.read_text() == "new"
+        (store / f"{rec['archive']}.tar.zst").write_bytes(b"damaged")
+        assert "校验失败" in run(home, "export", "minecraft", old, home / "bad", fail=True)
+        assert not (home / "bad").exists()
+
+
 def test_restore_local_changes():
     import easync
     from types import SimpleNamespace
@@ -345,8 +427,11 @@ def test_restore_local_changes():
 
 
 if __name__ == "__main__":
+    test_archive_repair()
     test_archive_retention()
-    test_standby_and_live_status()
+    test_standby_status()
     test_zstd_handoff_dirty_fork_gc_restore()
+    test_choose_restore_export()
     test_restore_local_changes()
+    test_live_status()
     print("test_easync.py OK")

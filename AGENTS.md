@@ -1,7 +1,7 @@
 # AGENTS.md — nixcfg
 
 This file is the working guide for AI coding agents in this repository.
-Follow the architecture in README.md. Prefer the smallest correct change.
+Follow the architecture below. See README.md for usage. Prefer the smallest correct change.
 
 # Ponytail, lazy senior dev mode
 
@@ -93,9 +93,9 @@ Shared host presets live under `profile/` using `lib.mkDefault`. Profile files a
 
 Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
 
-`daily` defaults `features.sync.enable` to true. Applications may declare default home-relative `path` and `ignorePatterns` of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants `hosts` and picks `mode = "direct"` (default peer-to-peer Syncthing `sendreceive` with 30-day staggered versioning) or `mode = "zstd"` (atomic `.tar.zst` archive handoff under `~/.local/share/easync/<id>` with dirty-local & fork guards and `keep` retention), resolving peer addresses from EasyTier. Syncthing starts only when at least one peer is paired; `easync` shows `easytier-cli peer`, Syncthing status/standby state, and `zstd` snapshot actions (`push`, `pull`, `list`, `restore`).
+`daily` defaults `features.sync.enable` to true. Applications may declare default home-relative `path` and `ignorePatterns` of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants `hosts` and picks `mode = "direct"` (default peer-to-peer Syncthing `sendreceive` with 30-day staggered versioning) or `mode = "zstd"` (atomic `.tar.zst` archive handoff under `~/.local/share/easync/<id>` with dirty-local & fork guards and `keep` retention), resolving peer addresses from EasyTier. Syncthing starts only when at least one peer is paired; `easync` shows `easytier-cli peer`, Syncthing status/standby state, and `zstd` snapshot actions (`push`, `pull`, `list`, `restore`, `export`).
 
-Run `nix run .#sync-id` as the user to stage the host's public PEM certificate (`syncthing-<host>.pem` with `# <device-id>` header) and SOPS-encrypted private key (`syncthing-<host>.key`). Nix reads the device ID directly from `.pem`. Test with `bash features/network/sync/test_id.sh` and `python3 features/network/sync/test_easync.py` (requires Nix, Python 3.14, Syncthing, SOPS, age and jq).
+Run `nix run .#sync-id` as the user to stage the host's public PEM certificate (`syncthing-<host>.pem` with `# <device-id>` header) and SOPS-encrypted private key (`syncthing-<host>.key`). Nix reads the device ID directly from `.pem`. Test with `bash features/network/sync/test_id.sh` and `python3 features/network/sync/test_easync.py` (requires Nix, Python 3.14, Syncthing, OpenSSL, SOPS, age and jq).
 
 There are four targets, all x86_64-linux:
 
