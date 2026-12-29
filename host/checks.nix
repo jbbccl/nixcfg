@@ -58,6 +58,10 @@ self: let
     -----END CERTIFICATE-----
   '';
   testKey = builtins.toFile "syncthing-test.key" ''{"data":"ENC[test]","sops":{}}'';
+  testPeers = {
+    pc = {id = "PA7T43O-M7HCA3I-A2P7Y5Z-E2IS4GO-36CMFE5-AH7CSKN-6EUNQQ2-BPLLHAB"; address = "192.0.2.1";};
+    hjl = {id = "ZVEJGE7-HKZW2KZ-HMGGVB5-HFHFKKX-27VMPOJ-TUZ55LV-3RPRNGC-FDPIQQR"; address = "192.0.2.3";};
+  };
   mkSync = extra: (self.lib.mkSystem "test" [
     self.nixosModules.common
     {
@@ -67,39 +71,43 @@ self: let
       };
       boot.loader.grub.devices = ["nodev"];
       features.easytier.enable = true;
+      features.antigravity.enable = true;
       features.codex.enable = true;
       features.dsh.enable = true;
       features.sync = {
         enable = true;
         certFile = testCert;
         keyFile = testKey;
+        shares.codex.hosts = ["test" "pc"];
         shares.world = {
+          mode = lib.mkDefault "zstd";
           path = "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
           hosts = ["test" "pc" "hjl" "pending"];
           ignorePatterns = ["session.lock"];
         };
-      } // extra;
+      };
     }
+    extra
   ]).config;
-  sync = mkSync {
-    peers = {
-      pc = {id = "PA7T43O-M7HCA3I-A2P7Y5Z-E2IS4GO-36CMFE5-AH7CSKN-6EUNQQ2-BPLLHAB"; address = "192.0.2.1";};
-      hjl = {id = "ZVEJGE7-HKZW2KZ-HMGGVB5-HFHFKKX-27VMPOJ-TUZ55LV-3RPRNGC-FDPIQQR"; address = "192.0.2.3";};
+  sync = mkSync {features.sync.peers = testPeers;};
+  directWorld = mkSync {
+    features.sync = {
+      peers = testPeers;
+      shares.world.mode = "direct";
     };
   };
   unpaired = mkSync {};
-  noIdentity = mkSync {
-    certFile = "/nonexistent-syncthing.pem";
-    keyFile = "/nonexistent-syncthing.key";
-  };
-  badHalf = mkSync {keyFile = "/nonexistent-syncthing.key";};
-  badPem = mkSync {certFile = builtins.toFile "bad.pem" "-----BEGIN CERTIFICATE-----\n";};
-  badPath = mkSync {
-    shares.world = {
-      path = "../escape";
+  badHalf = mkSync {features.sync.keyFile = lib.mkForce "/nonexistent-syncthing.key";};
+  badPem = mkSync {features.sync.certFile = lib.mkForce (builtins.toFile "bad.pem" "-----BEGIN CERTIFICATE-----\n");};
+  badPath = mkSync {features.sync.shares.world.path = lib.mkForce "../escape";};
+  badOverlap = mkSync {
+    features.sync.shares.parent = {
+      path = "Game/Mite";
       hosts = ["test" "pc"];
     };
   };
+  badReserved = mkSync {features.sync.shares.world.path = lib.mkForce ".local/share/easync/foo";};
+  badMissingPath = mkSync {features.sync.shares.orphan.hosts = ["test" "pc"];};
   assertionsPass = c: lib.all (a: a.assertion) c.assertions;
   hasPkg = name: c: lib.any (p: lib.getName p == name) c.home-manager.users.${c.core.user.username}.home.packages;
   iso = self.nixosConfigurations.install-iso;
@@ -124,14 +132,15 @@ in
   assert !(lib.elem 25565 manual.networking.firewall.allowedTCPPorts);
   assert !(lib.elem 25565 manual.networking.firewall.allowedUDPPorts);
   assert !dev.services.syncthing.enable && !iso.config.features.sync.enable;
-  assert assertionsPass sync && assertionsPass unpaired && assertionsPass noIdentity;
+  assert assertionsPass sync && assertionsPass directWorld && assertionsPass unpaired;
   assert !(assertionsPass badHalf) && !(assertionsPass badPem) && !(assertionsPass badPath);
-  assert !noIdentity.services.syncthing.enable && !(noIdentity.networking.firewall.interfaces ? easytier0);
-  assert !(noIdentity.sops.secrets ? syncthing-key);
-  assert unpaired.services.syncthing.enable && unpaired.sops.secrets ? syncthing-key;
-  assert unpaired.services.syncthing.settings.folders.world.devices == [];
-  assert !(unpaired.networking.firewall.interfaces ? easytier0);
+  assert !(assertionsPass badOverlap) && !(assertionsPass badReserved) && !(assertionsPass badMissingPath);
+  assert !unpaired.services.syncthing.enable && !(unpaired.networking.firewall.interfaces ? easytier0);
+  assert !(unpaired.sops.secrets ? syncthing-key);
   assert sync.features.sync.deviceId == testDeviceId;
+  assert sync.features.sync.shares.agy.path == ".gemini/antigravity-cli/conversations" && sync.features.sync.shares.agy.mode == "direct";
+  assert sync.features.sync.shares.codex.path == ".codex/sessions" && sync.features.sync.shares.codex.mode == "direct";
+  assert sync.features.sync.shares.dsh.path == ".dsh/sessions" && sync.features.sync.shares.dsh.hosts == [];
   assert sync.services.syncthing.enable;
   assert sync.services.syncthing.cert == testCert;
   assert sync.services.syncthing.key == sync.sops.secrets.syncthing-key.path;
@@ -140,16 +149,25 @@ in
   assert sync.services.syncthing.configDir == "/home/e/.local/state/syncthing";
   assert lib.hasPrefix "${iso.pkgs.coreutils}/bin/mkdir -p " (builtins.head sync.systemd.services.syncthing.serviceConfig.ExecStartPre);
   assert builtins.attrNames sync.services.syncthing.settings.devices == ["hjl" "pc"];
-  assert sync.features.sync.shares == {world = sync.features.sync.shares.world;};
   assert hasPkg "easync" sync && hasPkg "easync" unpaired && !(hasPkg "syncctl" sync);
-  assert builtins.attrNames sync.services.syncthing.settings.folders == ["world"];
+  assert builtins.attrNames sync.services.syncthing.settings.folders == ["codex" "world"];
+  assert sync.services.syncthing.settings.folders.codex.id == "codex";
+  assert sync.services.syncthing.settings.folders.codex.path == "/home/e/.codex/sessions";
+  assert sync.services.syncthing.settings.folders.codex.devices == ["pc"];
+  assert sync.services.syncthing.settings.folders.codex.versioning.type == "staggered";
+  assert sync.services.syncthing.settings.folders.world.id == "easync-world";
   assert sync.services.syncthing.settings.folders.world.devices == ["pc" "hjl"];
   assert sync.services.syncthing.settings.folders.world.type == "sendreceive";
-  assert sync.services.syncthing.settings.folders.world.path == "/home/e/Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
-  assert sync.services.syncthing.settings.folders.world.ignorePatterns == ["session.lock"];
-  assert sync.services.syncthing.settings.folders.world.versioning.type == "staggered";
+  assert sync.services.syncthing.settings.folders.world.path == "/home/e/.local/share/easync/world";
+  assert sync.services.syncthing.settings.folders.world.versioning == null;
+  assert directWorld.services.syncthing.settings.folders.world.id == "world";
+  assert directWorld.services.syncthing.settings.folders.world.path == "/home/e/Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
+  assert directWorld.services.syncthing.settings.folders.world.ignorePatterns == ["session.lock"];
+  assert directWorld.services.syncthing.settings.folders.world.versioning.type == "staggered";
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
+  assert builtins.attrNames lap.features.sync.shares == ["agy" "codex" "dsh" "minecraft"];
+  assert lap.features.sync.shares.minecraft.mode == "zstd";
   assert legacy.features.go.enable && !legacy.features.rust.enable;
   assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
   assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave-origin";

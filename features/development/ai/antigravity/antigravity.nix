@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   username,
   ...
@@ -44,6 +45,13 @@ in {
   options.features.antigravity.enable = lib.mkEnableOption "Antigravity IDE and CLI";
 
   config = lib.mkIf cfg.enable {
+    features = lib.optionalAttrs (options ? features.sync) {
+      sync.shares.agy = {
+        path = lib.mkDefault ".gemini/antigravity-cli/conversations";
+        ignorePatterns = lib.mkDefault ["*.lock" "*.tmp"];
+      };
+    };
+
     security.allowUserNamespaces = true;
     home-manager.users.${username}.home.packages = [
       agyWrapped

@@ -25,17 +25,23 @@ nix eval --raw .#checks.x86_64-linux.features.drvPath
 
 ## 主机同步
 
-`daily` 默认启用同步功能。三台日用机导入 [host/sync.nix](host/sync.nix)，通过 EasyTier 私网与原生 Syncthing 对等同步声明的目录（默认开启 30 天阶梯历史版本 `.stversions/` 自动清理）。
+`daily` 默认启用同步功能。三台日用机导入 [host/sync.nix](host/sync.nix)，按资源自由选择同步方案（`features.sync.shares.<id>.mode`）：
+- `"direct"`（默认，用于 `agy`、`codex`、`dsh` 会话）：原生 Syncthing 对等实时同步，带 30 天阶梯历史版本自动清理；
+- `"zstd"`（用于 `minecraft` 存档，随时可改回 `"direct"`）：整包 `.tar.zst` 原子交接（默认保留最近 5 版自动清理），防止离线误开旧档被静默合并成缝合坏档。
 
-**各参与主机首次启用前初始化身份并提交仓库：**
+**各参与主机首次启用前初始化身份并提交仓库（出现已配对对端后自动启动 `syncthing`）：**
 ```bash
 nix run .#sync-id
 ```
 
-**日常查看组网与同步进度：**
+**日常查看组网与收发快照：**
 ```bash
-easync              # 立即触发扫描，合并显示 easytier-cli peer 与各节点同步完成度
-syncthing browser   # 打开本机 127.0.0.1:8384 Web 面板
+easync                        # 合并显示 easytier-cli peer、Syncthing 进度与快照状态
+easync push [minecraft]       # 打包发布 zstd 快照并自动清理超额旧包
+easync pull [minecraft]       # 拉取快照（遇本地误开未提交变动或双端分叉自动拦截提示）
+easync list [minecraft]       # 查看保留的历史快照
+easync restore minecraft <id> # 回滚到指定历史快照
+syncthing browser             # 打开本机 127.0.0.1:8384 Web 面板
 ```
 
 ## 作为下游 Flake 框架引用

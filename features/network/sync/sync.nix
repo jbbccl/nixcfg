@@ -17,26 +17,46 @@
     then builtins.match "# ([A-Z2-7]{7}(-[A-Z2-7]{7}){7})\n-----BEGIN CERTIFICATE-----\n.*" (builtins.readFile cfg.certFile)
     else null;
   deviceId = if parsedId != null then builtins.head parsedId else null;
+  hasIdentity = hasCert && hasKey && deviceId != null;
   safePath = p:
-    !(lib.hasPrefix "/" p)
+    p != null
+    && !(lib.hasPrefix "/" p)
     && !(lib.hasSuffix "/" p)
     && lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" p);
+  overlaps = a: b: a == b || lib.hasPrefix "${a}/" b || lib.hasPrefix "${b}/" a;
+  sharePaths = lib.filter (p: p != null) (map (s: s.path) (builtins.attrValues cfg.shares));
+  reservedPaths = [".local/share/easync" ".local/state/easync" ".local/state/syncthing"];
+  pathCount = builtins.length sharePaths;
+  noOverlap =
+    !(lib.any (p: lib.any (r: overlaps p r) reservedPaths) sharePaths)
+    && lib.all (
+      i:
+        lib.all (
+          j: i == j || !(overlaps (builtins.elemAt sharePaths i) (builtins.elemAt sharePaths j))
+        ) (lib.range 0 (pathCount - 1))
+    ) (lib.range 0 (pathCount - 1));
   peers = s: lib.filter (name: name != hostName && cfg.peers ? ${name}) (lib.unique s.hosts);
-  shared = lib.filterAttrs (_: s: lib.elem hostName s.hosts) cfg.shares;
-  ready = hasCert && hasKey && deviceId != null && shared != {};
+  localShares = lib.filterAttrs (_: s: s.path != null && lib.elem hostName s.hosts) cfg.shares;
+  shared = lib.filterAttrs (_: s: peers s != []) localShares;
+  ready = hasIdentity && shared != {};
   devices = lib.getAttrs (lib.unique (lib.concatMap peers (builtins.attrValues shared))) cfg.peers;
   certStorePath =
     if builtins.hasContext cfg.certFile
     then cfg.certFile
     else "${/. + cfg.certFile}";
-  easync = pkgs.writeShellApplication {
-    name = "easync";
-    runtimeInputs = with pkgs; [coreutils curl gnused jq easytier];
-    text = builtins.readFile ./easync.sh;
-  };
+  easyncConfig = pkgs.writeText "easync.json" (builtins.toJSON {
+    inherit hostName ready hasIdentity;
+    zstdShares = lib.mapAttrs (_: s: {
+      inherit (s) path ignorePatterns keep;
+    }) (lib.filterAttrs (_: s: s.mode == "zstd") localShares);
+  });
+  easync = pkgs.writeShellScriptBin "easync" ''
+    export PATH=${lib.makeBinPath [pkgs.coreutils pkgs.easytier]}
+    exec ${lib.getExe pkgs.python3} ${./easync.py} ${easyncConfig} "$@"
+  '';
 in {
   options.features.sync = {
-    enable = lib.mkEnableOption "EasyTier 私网下通过 Syncthing 同步目录";
+    enable = lib.mkEnableOption "EasyTier 私网下通过 Syncthing 同步（支持 direct 直连与 zstd 整包交接）";
     certFile = lib.mkOption {
       internal = true;
       type = lib.types.str;
@@ -57,8 +77,13 @@ in {
       default = {};
       type = lib.types.attrsOf (lib.types.submodule {
         options = {
+          mode = lib.mkOption {
+            type = lib.types.enum ["direct" "zstd"];
+            default = "direct";
+          };
           path = lib.mkOption {
-            type = lib.types.nonEmptyStr;
+            type = lib.types.nullOr lib.types.nonEmptyStr;
+            default = null;
           };
           hosts = lib.mkOption {
             type = lib.types.listOf lib.types.nonEmptyStr;
@@ -67,6 +92,10 @@ in {
           ignorePatterns = lib.mkOption {
             type = lib.types.listOf lib.types.str;
             default = [];
+          };
+          keep = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 5;
           };
         };
       });
@@ -95,8 +124,12 @@ in {
         message = "Invalid sync share ID";
       }
       {
-        assertion = lib.all (s: safePath s.path) (builtins.attrValues cfg.shares);
-        message = "Sync share path must be a safe home-relative path";
+        assertion = lib.all (s: (s.hosts == [] && s.path == null) || safePath s.path) (builtins.attrValues cfg.shares);
+        message = "Sync share path must be set and be a safe home-relative path";
+      }
+      {
+        assertion = noOverlap;
+        message = "Sync share paths must not overlap each other or internal easync/syncthing directories";
       }
     ];
 
@@ -119,20 +152,33 @@ in {
           inherit (d) id;
           addresses = ["tcp://${d.address}:22000"];
         }) devices;
-        folders = lib.mapAttrs (_: r: {
-          path = "${user.home}/${r.path}";
-          type = "sendreceive";
-          devices = peers r;
-          fsWatcherDelayS = 30;
-          inherit (r) ignorePatterns;
-          versioning = {
-            type = "staggered";
-            params = {
-              cleanInterval = "3600";
-              maxAge = "2592000";
-            };
-          };
-        }) shared;
+        folders = lib.mapAttrs (
+          id: r:
+            if r.mode == "zstd"
+            then {
+              id = "easync-${id}";
+              path = "${user.home}/.local/share/easync/${id}";
+              type = "sendreceive";
+              devices = peers r;
+              fsWatcherDelayS = 5;
+              versioning = null;
+            }
+            else {
+              inherit id;
+              path = "${user.home}/${r.path}";
+              type = "sendreceive";
+              devices = peers r;
+              fsWatcherDelayS = 30;
+              inherit (r) ignorePatterns;
+              versioning = {
+                type = "staggered";
+                params = {
+                  cleanInterval = "3600";
+                  maxAge = "2592000";
+                };
+              };
+            }
+        ) shared;
         options = {
           listenAddresses = ["tcp://0.0.0.0:22000"];
           globalAnnounceEnabled = false;
@@ -153,7 +199,7 @@ in {
       };
     };
     features = lib.optionalAttrs (options ? features.easytier) {
-      easytier.allowedTCPPorts = lib.optional (ready && devices != {}) 22000;
+      easytier.allowedTCPPorts = lib.optional ready 22000;
     };
   };
 }
