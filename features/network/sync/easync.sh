@@ -17,7 +17,7 @@ echo "[Syncthing]"
 conf_dir="${STCONFDIR:-$HOME/.local/state/syncthing}"
 gui_addr="${STGUIADDRESS:-http://127.0.0.1:8384}"
 if [[ ! -r $conf_dir/config.xml ]]; then
-  echo "未初始化 ($conf_dir/config.xml 不存在)"
+  echo "服务未启用 ($conf_dir/config.xml 不存在，需先 nix run .#sync-id 并重建系统)"
   exit 1
 fi
 api_key=$(sed -n 's|.*<apikey>\([^<]*\)</apikey>.*|\1|p' "$conf_dir/config.xml")
@@ -75,8 +75,10 @@ while IFS= read -r folder; do
     end
   ' <<< "$fstat"
 
+  has_peer=false
   while IFS= read -r did; do
     [[ -n $did ]] || continue
+    has_peer=true
     did_uri=$(jq -rn --arg v "$did" '$v | @uri')
     comp=$(st_api GET "/rest/db/completion?folder=$fid_uri&device=$did_uri")
     jq -rn --arg did "$did" --argjson devs "$devs" --argjson conns "$conns" --argjson comp "$comp" '
@@ -94,6 +96,7 @@ while IFS= read -r folder; do
       end
     '
   done < <(jq -r --arg me "$my_id" '.devices[].deviceID | select(. != $me)' <<< "$folder")
+  [[ $has_peer == true ]] || echo "  (尚无已配对对端，其他主机提交 nix run .#sync-id 后自动配对)"
 done < <(jq -c '.[]' <<< "$folders")
 
 exit "$rc"

@@ -22,9 +22,7 @@
     && !(lib.hasSuffix "/" p)
     && lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" p);
   peers = s: lib.filter (name: name != hostName && cfg.peers ? ${name}) (lib.unique s.hosts);
-  shared = lib.filterAttrs (_: s:
-    lib.elem hostName s.hosts && peers s != []
-  ) cfg.shares;
+  shared = lib.filterAttrs (_: s: lib.elem hostName s.hosts) cfg.shares;
   ready = hasCert && hasKey && deviceId != null && shared != {};
   devices = lib.getAttrs (lib.unique (lib.concatMap peers (builtins.attrValues shared))) cfg.peers;
   certStorePath =
@@ -155,7 +153,7 @@ in {
       };
     };
     features = lib.optionalAttrs (options ? features.easytier) {
-      easytier.allowedTCPPorts = lib.optional ready 22000;
+      easytier.allowedTCPPorts = lib.optional (ready && devices != {}) 22000;
     };
   };
 }

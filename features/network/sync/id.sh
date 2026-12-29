@@ -62,6 +62,7 @@ stage=$(mktemp -d "${dest%/*}/.sync-id.XXXXXXXX")
 { printf '# %s\n' "$id"; cat "$tmp/body.pem"; } > "$stage/pem"
 sops --config .sops.yaml encrypt --input-type binary --output-type binary \
   --filename-override "$dest.key" "$dir/key.pem" > "$stage/key"
+chmod 644 "$stage/pem" "$stage/key"
 ln -T "$stage/key" "$dest.key"
 if ! ln -T "$stage/pem" "$dest.pem"; then
   [[ $stage/key -ef $dest.key ]] && unlink "$dest.key"

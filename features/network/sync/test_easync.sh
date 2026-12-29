@@ -76,4 +76,4 @@ out=$(STCONFDIR="$tmp/st" STGUIADDRESS="unix://$tmp/st.sock" bash -euo pipefail 
 [[ $out == *"minecraft save"* && $out == *"Up to Date (1 files)"* ]]
 [[ $out == *"pc"* && $out == *"offline"* && $out == *"pending"* ]]
 [[ $out == *"paused-dir  local: Paused"* ]]
-[[ $out == *"solo"* && $out == *"Up to Date (0 files)"* ]]
+[[ $out == *"solo"* && $out == *"Up to Date (0 files)"* && $out == *"尚无已配对对端"* ]]

@@ -88,6 +88,10 @@ self: let
     };
   };
   unpaired = mkSync {};
+  noIdentity = mkSync {
+    certFile = "/nonexistent-syncthing.pem";
+    keyFile = "/nonexistent-syncthing.key";
+  };
   badHalf = mkSync {keyFile = "/nonexistent-syncthing.key";};
   badPem = mkSync {certFile = builtins.toFile "bad.pem" "-----BEGIN CERTIFICATE-----\n";};
   badPath = mkSync {
@@ -120,10 +124,13 @@ in
   assert !(lib.elem 25565 manual.networking.firewall.allowedTCPPorts);
   assert !(lib.elem 25565 manual.networking.firewall.allowedUDPPorts);
   assert !dev.services.syncthing.enable && !iso.config.features.sync.enable;
-  assert assertionsPass sync && assertionsPass unpaired;
+  assert assertionsPass sync && assertionsPass unpaired && assertionsPass noIdentity;
   assert !(assertionsPass badHalf) && !(assertionsPass badPem) && !(assertionsPass badPath);
-  assert !unpaired.services.syncthing.enable && !(unpaired.networking.firewall.interfaces ? easytier0);
-  assert !(unpaired.sops.secrets ? syncthing-key);
+  assert !noIdentity.services.syncthing.enable && !(noIdentity.networking.firewall.interfaces ? easytier0);
+  assert !(noIdentity.sops.secrets ? syncthing-key);
+  assert unpaired.services.syncthing.enable && unpaired.sops.secrets ? syncthing-key;
+  assert unpaired.services.syncthing.settings.folders.world.devices == [];
+  assert !(unpaired.networking.firewall.interfaces ? easytier0);
   assert sync.features.sync.deviceId == testDeviceId;
   assert sync.services.syncthing.enable;
   assert sync.services.syncthing.cert == testCert;
