@@ -25,5 +25,6 @@
     localsend.enable = true;
     typst.enable = true;
     mihomo.enable = true;
+    sync.enable = true;
   };
 }

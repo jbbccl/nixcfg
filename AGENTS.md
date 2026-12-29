@@ -91,7 +91,11 @@ Shared host presets live under `profile/` using `lib.mkDefault`. Profile files a
 - `profile/dev.nix`: independent language switches, Zsh and container defaults
 - `profile/allin.nix`: full preset using the legacy language list for downstream compatibility
 
-Keep exceptions in `host/<name>/configuration.nix`. The three daily hosts import `host/private-ports.nix` for manual services on EasyTier. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
+Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
+
+`daily` defaults `features.sync.enable` to true. Applications declare only the type and default home-relative path of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants access via `hosts` (working directories) and `storeOnly` (readable replicas excluded from `syncctl`) and resolves peer addresses from EasyTier. Both lists default to empty.
+
+Run `nix run .#sync-id` as the user to stage the host's public DER certificate (`.crt`) and SOPS-encrypted private key (`.key`). Nix derives the device ID from the certificate. Never set an ID in host configuration. Test in temporary homes with `python3 features/network/sync/test_sync.py` and `bash features/network/sync/test_id.sh` (requires Nix, Syncthing, OpenSSL, SOPS and age).
 
 There are four targets, all x86_64-linux:
 
@@ -159,7 +163,9 @@ Use distinct names for collisions such as `features.desktop-packages` and `featu
 Existing core, secrets and native NixOS options keep their own namespaces.
 `host/legacy.nix` maps old public paths to canonical features. Use the canonical names for new callers.
 
-New modules expose only .enable (boolean).
+New leaf modules expose only `.enable` by default.
+For shared resources, the provider declares typed, mergeable options with empty defaults and applies requests only when enabled. Consumers declare their own requirements inside their enable block and guard optional providers with `lib.optionalAttrs (options ? features.<provider>)`.
+For example, request private ports via `features.easytier.allowedTCPPorts` and `allowedUDPPorts`. Only EasyTier resolves the interface and writes its firewall rules. Keep service port lists out of host presets and provider modules.
 Do not add .select or .list aggregation layers.
 Mutual exclusion, such as display managers, is enforced by host configuration.
 
@@ -185,6 +191,7 @@ To add a host:
 2. Register it in flake.nix nixosConfigurations:
    new-host = mkSystem "new-host" [./host/new-host/configuration.nix];
 3. Keep all host-specific differences under host/<new-host>/
+4. Give each participating host its own identity with `nix run .#sync-id` and explicitly grant access in `host/sync.nix`.
 
 secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}".
 Hosts consuming secrets from another directory must set `secrets.path` (e.g. `./secrets` downstream). The ISO disables `features.apiKeyEnv.enable` and needs no personal secrets directory.

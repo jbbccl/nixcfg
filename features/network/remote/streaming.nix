@@ -1,11 +1,11 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }: let
   inherit (config.features) sunshine moonlight;
-  etEnable = config.features.easytier.enable or false;
   sunshineTCP = [ 47984 47989 47990 48010 ];
   sunshineUDP = [ 47998 47999 48000 48002 48010 ];
 in {
@@ -35,19 +35,15 @@ in {
       };
       services.avahi.nssmdns4 = lib.mkDefault true;
 
-      networking.firewall = {
-        interfaces = lib.mkIf etEnable {
-          ${config.services.easytier.instances.default.extraSettings.flags.dev_name} = {
-            allowedTCPPorts = sunshineTCP;
-            allowedUDPPorts = sunshineUDP;
-          };
-        };
-        # nftables 通配 Wi-Fi 接口（wlp*/wlan*/wlx*），供手机热点串流
-        extraInputRules = ''
-          iifname "wl*" tcp dport { ${lib.concatMapStringsSep ", " toString sunshineTCP} } accept
-          iifname "wl*" udp dport { ${lib.concatMapStringsSep ", " toString sunshineUDP} } accept
-        '';
+      features = lib.optionalAttrs (options ? features.easytier) {
+        easytier.allowedTCPPorts = sunshineTCP;
+        easytier.allowedUDPPorts = sunshineUDP;
       };
+      # nftables 通配 Wi-Fi 接口（wlp*/wlan*/wlx*），供手机热点串流
+      networking.firewall.extraInputRules = ''
+        iifname "wl*" tcp dport { ${lib.concatMapStringsSep ", " toString sunshineTCP} } accept
+        iifname "wl*" udp dport { ${lib.concatMapStringsSep ", " toString sunshineUDP} } accept
+      '';
     })
   ]);
 }

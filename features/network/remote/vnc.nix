@@ -2,6 +2,7 @@
   pkgs,
   username,
   lib,
+  options,
   config,
   ...
 }: let
@@ -9,7 +10,7 @@
   etEnable = config.features.easytier.enable or false;
   etCidr = config.features.easytier.ipv4 or null;
   useEasyTier = etEnable && etCidr != null;
-  # 监听 0.0.0.0 避免开机时 easytier0 IP 未就绪导致绑定失败；外部访问由下方 easytier 接口防火墙限制
+  # 避免开机时 EasyTier 地址尚未就绪导致绑定失败。
   listenAddr =
     if useEasyTier
     then "0.0.0.0"
@@ -22,6 +23,10 @@ in {
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
+      features = lib.optionalAttrs (options ? features.easytier) {
+        easytier.allowedTCPPorts = lib.optional (!cfg.auto || useEasyTier) 6080;
+      };
+
       environment.systemPackages = with pkgs; [
         wayvnc
         novnc
@@ -37,10 +42,6 @@ in {
     }
 
     (lib.mkIf cfg.auto {
-      networking.firewall.interfaces = lib.mkIf useEasyTier {
-        ${config.services.easytier.instances.default.extraSettings.flags.dev_name}.allowedTCPPorts = [6080];
-      };
-
       systemd.user.services.wayvnc = {
         description = "WayVNC (127.0.0.1:5900)";
         wantedBy = ["graphical-session.target"];

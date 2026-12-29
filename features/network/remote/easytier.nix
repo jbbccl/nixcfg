@@ -15,6 +15,16 @@
 in {
   options.features.easytier = {
     enable = lib.mkEnableOption "EasyTier 组网";
+    allowedTCPPorts = lib.mkOption {
+      type = lib.types.listOf lib.types.port;
+      default = [];
+      description = "仅在 EasyTier 接口放行的 TCP 端口";
+    };
+    allowedUDPPorts = lib.mkOption {
+      type = lib.types.listOf lib.types.port;
+      default = [];
+      description = "仅在 EasyTier 接口放行的 UDP 端口";
+    };
     ipv4 = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -154,6 +164,11 @@ in {
       networking.firewall = {
         allowedUDPPorts = [11010];
         allowedTCPPorts = [11010];
+        interfaces = lib.mkIf (cfg.allowedTCPPorts != [] || cfg.allowedUDPPorts != []) {
+          ${devName} = {
+            inherit (cfg) allowedTCPPorts allowedUDPPorts;
+          };
+        };
       };
     })
 

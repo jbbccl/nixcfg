@@ -7,7 +7,7 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
-    ../private-ports.nix
+    ../sync.nix
     ../../profile/lite.nix
     ../../profile/daily.nix
     ../../profile/dev.nix

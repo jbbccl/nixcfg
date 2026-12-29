@@ -4,7 +4,7 @@
     ./driver.nix
     ./boot.nix
     ../common.nix
-    ../private-ports.nix
+    ../sync.nix
     ../../profile/lite.nix
     ../../profile/daily.nix
     ../../profile/dev.nix
@@ -66,7 +66,7 @@
       ipv4 = "10.144.144.2/24";
       peers = ["wss://app.bigdogbarks.top"];
       peerSecrets = ["peer_pc"];
-      relayTunnel = "lap-tunnel";
+      relayTunnel = "sh-tunnel";
     };
 
     # 安全测试

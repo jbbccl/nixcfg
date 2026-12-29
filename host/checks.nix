@@ -41,6 +41,44 @@ self: let
       features.steam.enable = false;
     }
   ];
+  manual = evaluate [
+    self.nixosModules.daily
+    {
+      features.easytier.enable = true;
+      features.hmcl.enable = true;
+      features.vnc.enable = true;
+    }
+  ];
+  offline = evaluate [{features.hmcl.enable = true; features.vnc.enable = true;}];
+  withSync = name: paired: (self.lib.mkSystem name [
+    self.nixosModules.common
+    {
+      features.easytier.enable = true;
+      features.codex.enable = name == "test";
+      features.dsh.enable = name == "test";
+      features.sync = {
+        enable = true;
+        deviceId = "${name}-device";
+        peers = lib.optionalAttrs paired {
+          test = {id = "test-device"; address = "192.0.2.2";};
+          pc = {id = "pc-device"; address = "192.0.2.1";};
+          cache = {id = "cache-device"; address = "192.0.2.3";};
+        };
+        shares.codex.hosts = ["test" "pc"];
+        shares.world = {
+          hosts = ["test" "pc" "pending"];
+          storeOnly = ["cache"];
+        } // lib.optionalAttrs (name == "test") {
+          type = "snapshot";
+          path = "Games/world";
+        };
+      };
+    }
+  ]).config;
+  sync = withSync "test" true;
+  cache = withSync "cache" true;
+  unpaired = withSync "test" false;
+  hasSyncctl = c: lib.any (p: lib.getName p == "syncctl") c.home-manager.users.${c.core.user.username}.home.packages;
   iso = self.nixosConfigurations.install-iso;
   inherit (iso.pkgs) lib;
   report = import ./matrix.nix {
@@ -56,12 +94,39 @@ in
   assert dev.features.rust.enable && !dev.modules.lang.java.enable && !dev.features.python.enable;
   assert dev.apps.services.remote.private.streaming.moonlight && !dev.services.sunshine.enable;
   assert !(dev.networking.firewall.interfaces ? easytier0);
+  assert !(offline.networking.firewall.interfaces ? easytier0);
+  assert lib.sort builtins.lessThan manual.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080 25565];
+  assert manual.networking.firewall.interfaces.easytier0.allowedUDPPorts == [25565];
+  assert !(lib.elem 25565 manual.networking.firewall.allowedTCPPorts);
+  assert !(lib.elem 25565 manual.networking.firewall.allowedUDPPorts);
+  assert !dev.services.syncthing.enable && !iso.config.features.sync.enable;
+  assert !unpaired.services.syncthing.enable && !(unpaired.networking.firewall.interfaces ? easytier0);
+  assert !(unpaired.sops.secrets ? syncthing-key);
+  assert lib.hasSuffix "-syncthing-test.pem" sync.services.syncthing.cert;
+  assert sync.services.syncthing.key == sync.sops.secrets.syncthing-key.path;
+  assert sync.sops.secrets.syncthing-key.sopsFile == "${sync.secrets.path}/syncthing-test.key";
+  assert sync.sops.secrets.syncthing-key.format == "binary";
+  assert builtins.attrNames sync.services.syncthing.settings.devices == ["cache" "pc"];
+  assert sync.features.sync.shares.codex.path == ".codex/sessions";
+  assert sync.features.sync.shares.dsh.path == ".dsh/sessions" && sync.features.sync.shares.dsh.hosts == [];
+  assert hasSyncctl unpaired && !hasSyncctl cache;
+  assert builtins.attrNames sync.services.syncthing.settings.folders == ["codex" "world"];
+  assert sync.services.syncthing.settings.folders.codex.devices == ["pc"];
+  assert sync.services.syncthing.settings.folders.world.devices == ["pc" "cache"];
+  assert sync.services.syncthing.settings.folders.world.type == "sendreceive";
+  assert builtins.attrNames cache.services.syncthing.settings.folders == ["world"];
+  assert cache.services.syncthing.settings.folders.world.devices == ["test" "pc"];
+  assert cache.services.syncthing.settings.folders.world.type == "receiveonly";
+  assert lib.hasSuffix "/.local/share/syncctl/world" sync.services.syncthing.settings.folders.world.path;
+  assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert legacy.features.go.enable && !legacy.features.rust.enable;
   assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
   assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave-origin";
   assert legacy.features.pentest-packages.enable && !legacy.features.desktop-packages.enable;
   assert legacy.programs.virt-manager.enable && !legacy.services.sunshine.enable;
   assert legacy.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080];
+  assert lib.sort builtins.lessThan allin.networking.firewall.interfaces.easytier0.allowedTCPPorts == [25565 47984 47989 47990 48010];
+  assert lib.sort builtins.lessThan allin.networking.firewall.interfaces.easytier0.allowedUDPPorts == [25565 47998 47999 48000 48002 48010];
   assert allin.features.rust.enable && !allin.features.java.enable && !allin.features.steam.enable;
   assert dev.features.wm.terminal == [] && dev.features.wm.browser == [] && dev.features.wm.fileManager == [];
   assert legacy.features.wm.terminal == ["kitty"] && legacy.features.wm.browser == ["brave-origin"] && legacy.features.wm.fileManager == ["xdg-terminal-exec" "yazi"];
