@@ -112,6 +112,7 @@ self: let
   hasPkg = name: c: lib.any (p: lib.getName p == name) c.home-manager.users.${c.core.user.username}.home.packages;
   iso = self.nixosConfigurations.install-iso;
   lap = self.nixosConfigurations.lap.config;
+  lapNoCodex = (self.nixosConfigurations.lap.extendModules {modules = [{features.codex.enable = lib.mkForce false;}];}).config;
   inherit (iso.pkgs) lib;
   report = import ./matrix.nix {
     root = self.outPath;
@@ -168,6 +169,8 @@ in
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
   assert builtins.attrNames lap.features.sync.shares == ["agy" "codex" "dsh" "minecraft"];
   assert lap.features.sync.shares.minecraft.mode == "zstd";
+  assert assertionsPass lapNoCodex && lapNoCodex.features.sync.shares.codex.path == null;
+  assert !(lapNoCodex.services.syncthing.settings.folders ? codex);
   assert legacy.features.go.enable && !legacy.features.rust.enable;
   assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
   assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave-origin";

@@ -26,8 +26,10 @@ nix eval --raw .#checks.x86_64-linux.features.drvPath
 ## 主机同步
 
 `daily` 默认启用同步功能。三台日用机导入 [host/sync.nix](host/sync.nix)，按资源自由选择同步方案（`features.sync.shares.<id>.mode`）：
-- `"direct"`（默认，用于 `agy`、`codex`、`dsh` 会话）：原生 Syncthing 对等实时同步，带 30 天阶梯历史版本自动清理；
-- `"zstd"`（用于 `minecraft` 存档，随时可改回 `"direct"`）：整包 `.tar.zst` 原子交接（默认保留最近 5 版自动清理），防止离线误开旧档被静默合并成缝合坏档。
+- `"direct"` 用于已启用的 `agy`、`codex`、`dsh` 会话，由 Syncthing 实时同步，保留 30 天阶梯历史版本。
+- `"zstd"` 用于 `minecraft` 存档，整包交接。默认沿版本关系保留最近 5 个不同的压缩包，另保护分支顶端和本机当前版本。清理会跳过尚未收到清单的包。
+
+从 `direct` 切换到 `zstd` 时，先退出游戏，将非空的 `.stversions` 和需要保留的忽略项移到存档目录外。发现这些文件时，`pull` 和 `restore` 会停止替换，即使指定了 `--discard-local`。
 
 **各参与主机首次启用前初始化身份并提交仓库（出现已配对对端后自动启动 `syncthing`）：**
 ```bash

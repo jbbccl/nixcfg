@@ -24,7 +24,8 @@
     && !(lib.hasSuffix "/" p)
     && lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" p);
   overlaps = a: b: a == b || lib.hasPrefix "${a}/" b || lib.hasPrefix "${b}/" a;
-  sharePaths = lib.filter (p: p != null) (map (s: s.path) (builtins.attrValues cfg.shares));
+  localShares = lib.filterAttrs (_: s: lib.elem hostName s.hosts) cfg.shares;
+  sharePaths = lib.filter (p: p != null) (map (s: s.path) (builtins.attrValues localShares));
   reservedPaths = [".local/share/easync" ".local/state/easync" ".local/state/syncthing"];
   pathCount = builtins.length sharePaths;
   noOverlap =
@@ -36,8 +37,7 @@
         ) (lib.range 0 (pathCount - 1))
     ) (lib.range 0 (pathCount - 1));
   peers = s: lib.filter (name: name != hostName && cfg.peers ? ${name}) (lib.unique s.hosts);
-  localShares = lib.filterAttrs (_: s: s.path != null && lib.elem hostName s.hosts) cfg.shares;
-  shared = lib.filterAttrs (_: s: peers s != []) localShares;
+  shared = lib.filterAttrs (_: s: s.path != null && peers s != []) localShares;
   ready = hasIdentity && shared != {};
   devices = lib.getAttrs (lib.unique (lib.concatMap peers (builtins.attrValues shared))) cfg.peers;
   certStorePath =
@@ -124,7 +124,7 @@ in {
         message = "Invalid sync share ID";
       }
       {
-        assertion = lib.all (s: (s.hosts == [] && s.path == null) || safePath s.path) (builtins.attrValues cfg.shares);
+        assertion = lib.all (s: safePath s.path) (builtins.attrValues localShares);
         message = "Sync share path must be set and be a safe home-relative path";
       }
       {

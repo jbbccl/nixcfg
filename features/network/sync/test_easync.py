@@ -171,6 +171,26 @@ def sync_stores(src, dst):
         shutil.copytree(src / s, dst / s, dirs_exist_ok=True)
 
 
+def test_archive_retention():
+    from easync import prune_archives
+
+    with TemporaryDirectory() as tmp:
+        store = Path(tmp)
+        old, recent, head, incoming = [str(i) * 64 for i in range(4)]
+        for stamp in ("1", "2"):
+            records = {
+                "z": dict(archive=old, parents=[], time=stamp),
+                "b": dict(archive=recent, parents=["z"], time="1"),
+                "a": dict(archive=head, parents=["b"], time="1"),
+            }
+            for blob in (old, recent, head, incoming):
+                (store / f"{blob}.tar.zst").touch()
+            prune_archives(store, records, ["a"], "a", 2)
+            assert (store / f"{incoming}.tar.zst").exists()
+            assert (store / f"{recent}.tar.zst").exists()
+            assert not (store / f"{old}.tar.zst").exists()
+
+
 def test_zstd_handoff_dirty_fork_gc_restore():
     with TemporaryDirectory() as tmp:
         lap, pc = Path(tmp) / "lap", Path(tmp) / "pc"
@@ -270,7 +290,63 @@ def test_zstd_handoff_dirty_fork_gc_restore():
         run(lap, "push", "minecraft", fail=True)
 
 
+def test_restore_local_changes():
+    import easync
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    with TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        share = {"path": "world", "ignorePatterns": ["session.lock", "*.local"]}
+        world = home / "world"
+        world.mkdir()
+        data = world / "level.dat"
+        data.write_text("snapshot")
+        args = SimpleNamespace(cmd="push", discard_local=True)
+        cfg = {"hostName": "lap"}
+        easync.run_zstd_op(args, home, cfg, "world", share)
+        args.cmd = "restore"
+        args.version = (home / ".local/state/easync/world.head").read_text().strip()
+
+        def blocked(message):
+            try:
+                easync.run_zstd_op(args, home, cfg, "world", share)
+            except ValueError as exc:
+                assert message in str(exc), exc
+            else:
+                raise AssertionError("restore unexpectedly succeeded")
+
+        data.write_text("current")
+        extract = easync.tarfile.TarFile.extractall
+
+        def concurrent_write(*args, **kwargs):
+            extract(*args, **kwargs)
+            data.write_text("concurrent")
+
+        with patch.object(easync.tarfile.TarFile, "extractall", concurrent_write):
+            blocked("解压期间")
+        assert data.read_text() == "concurrent"
+        (world / ".stversions").mkdir()
+        for item in (world / ".stversions/old", world / "saved.local"):
+            item.write_text("history")
+            blocked(item.relative_to(world).parts[0])
+            assert item.read_text() == "history"
+            item.unlink()
+
+        mv = subprocess.run
+
+        def during_exchange(*args, **kwargs):
+            (world / "late.local").write_text("late")
+            return mv(*args, **kwargs)
+
+        with patch.object(easync.subprocess, "run", during_exchange):
+            blocked("旧副本已保留")
+        assert next(home.glob(".easync-*/late.local")).read_text() == "late"
+
+
 if __name__ == "__main__":
+    test_archive_retention()
     test_standby_and_live_status()
     test_zstd_handoff_dirty_fork_gc_restore()
+    test_restore_local_changes()
     print("test_easync.py OK")

@@ -103,7 +103,7 @@ def is_ignored(rel_posix, patterns):
     return False
 
 
-def scan_tree(root, patterns):
+def scan_tree(root, patterns, *, replacing=False):
     if not root.exists() and not root.is_symlink():
         return None, []
     require(root.is_dir(), f"目标不是目录: {root}")
@@ -114,6 +114,13 @@ def scan_tree(root, patterns):
         for p in sorted(cur.iterdir(), key=lambda x: x.name):
             rel = p.relative_to(root).as_posix()
             if is_ignored(rel, patterns):
+                if replacing:
+                    mode = p.lstat().st_mode
+                    if p.name == "session.lock" and stat.S_ISREG(mode):
+                        continue
+                    if p.name in AUTO_IGNORE and stat.S_ISDIR(mode) and not any(p.iterdir()):
+                        continue
+                    raise ValueError(f"拒绝删除忽略项，请先移出目录: {p}")
                 continue
             mode = p.lstat().st_mode
             if stat.S_ISDIR(mode):
@@ -150,23 +157,32 @@ def pack_zstd(root, entries, dst):
                     tf.addfile(ti, f)
 
 
-def install_zstd(archive, expected_tree, target, patterns, check_fn):
+def install_zstd(archive, expected_tree, target, patterns, live_tree):
     real_target = target.resolve() if target.is_symlink() else target
     real_target.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".easync-", dir=real_target.parent))
     try:
+        def archive_filter(member, dest):
+            member = tarfile.data_filter(member, dest)
+            require(not is_ignored(Path(member.name).as_posix(), patterns), f"快照含忽略项: {member.name}")
+            return member
+
         with tarfile.open(archive, "r:zst") as tf:
-            tf.extractall(stage, filter="data")
+            tf.extractall(stage, filter=archive_filter)
         require(scan_tree(stage, patterns)[0] == expected_tree, f"快照解压校验失败: {archive.name}")
-        prev_tree = check_fn()
-        flag = "--update=none-fail" if prev_tree is None else "--exchange"
+        now_tree, _ = scan_tree(target, patterns, replacing=True)
+        require(now_tree == live_tree, "解压期间本地目录发生变化，已中止")
+        flag = "--update=none-fail" if live_tree is None else "--exchange"
         subprocess.run(["mv", "-T", "--no-copy", flag, str(stage), str(real_target)], check=True)
     except Exception:
         shutil.rmtree(stage, ignore_errors=True)
         raise
-    if prev_tree is not None:
-        if scan_tree(stage, patterns)[0] != prev_tree:
-            raise ValueError(f"切换瞬间原目录发生变化，旧副本已保留在 {stage}")
+    if live_tree is not None:
+        try:
+            old_tree, _ = scan_tree(stage, patterns, replacing=True)
+            require(old_tree == live_tree, "切换瞬间原目录发生变化")
+        except (ValueError, OSError) as exc:
+            raise ValueError(f"{exc}，旧副本已保留在 {stage}") from exc
         shutil.rmtree(stage)
 
 
@@ -209,27 +225,37 @@ def publish_record(store, host, parents, archive_hash, tree_hash):
     key = hashlib.sha256(raw).hexdigest()
     dst = store / f"{key}.json"
     if not dst.exists():
-        with tempfile.NamedTemporaryFile(dir=store, delete=False) as tmp:
-            tmp.write(raw)
-            tmp_path = Path(tmp.name)
-        tmp_path.replace(dst)
+        with tempfile.TemporaryDirectory(dir=store.parent) as tmp:
+            tmp_path = Path(tmp) / dst.name
+            tmp_path.write_bytes(raw)
+            tmp_path.replace(dst)
     return key
 
 
 def prune_archives(store, records, heads, saved, keep):
-    keep_blobs = {records[k]["archive"] for k in set(heads) | ({saved} if saved in records else set())}
-    distinct = []
-    for k in sorted(records.keys(), key=lambda x: (records[x]["time"], x), reverse=True):
-        a = records[k]["archive"]
-        if a not in distinct:
-            distinct.append(a)
-        if len(distinct) >= keep:
-            break
-    keep_blobs.update(distinct)
-    for zst in store.glob("*.tar.zst"):
-        stem = zst.name.removesuffix(".tar.zst")
-        if HASH.fullmatch(stem) and stem not in keep_blobs:
-            zst.unlink(missing_ok=True)
+    keep_blobs = {records[k]["archive"] for k in heads}
+    if saved in records:
+        keep_blobs.add(records[saved]["archive"])
+    # A parent is older than all its children, even when clocks disagree.
+    children = dict.fromkeys(records, 0)
+    for rec in records.values():
+        for parent in rec["parents"]:
+            children[parent] += 1
+    frontier = set(heads)
+    recent = set()
+    while frontier and len(recent) < keep:
+        key = max(frontier, key=lambda k: (records[k]["time"], k))
+        frontier.remove(key)
+        recent.add(records[key]["archive"])
+        for parent in records[key]["parents"]:
+            children[parent] -= 1
+            if not children[parent]:
+                frontier.add(parent)
+    # Syncthing may deliver an archive before its metadata.
+    expired = {rec["archive"] for rec in records.values()} - keep_blobs - recent
+    for archive in store.glob("*.tar.zst"):
+        if archive.name.removesuffix(".tar.zst") in expired:
+            archive.unlink(missing_ok=True)
 
 
 def save_head(state_file, version):
@@ -370,7 +396,7 @@ def run_zstd_op(args, home, cfg, ident, share):
             print(f"{ident}: 无新改动 (unchanged)")
             return
         require(len(heads) <= 1 and (not heads or cur == heads[0]), "存在远端新快照或分叉，请先 easync pull")
-        with tempfile.TemporaryDirectory(dir=store) as tmp:
+        with tempfile.TemporaryDirectory(dir=store.parent) as tmp:
             staged_tar = Path(tmp) / "pack.tar.zst"
             pack_zstd(root, entries, staged_tar)
             require(scan_tree(root, patterns)[0] == tree_hash, "打包期间目录仍在变化，请先退出游戏后重试")
@@ -413,12 +439,7 @@ def run_zstd_op(args, home, cfg, ident, share):
             confirm_discard(ident, rec, args.discard_local)
 
         if live_tree != rec["tree"]:
-            def check_before_swap():
-                now_tree, _ = scan_tree(root, patterns)
-                require(now_tree == live_tree, "解压期间本地目录发生变化，已中止")
-                return now_tree
-
-            install_zstd(zst, rec["tree"], root, patterns, check_before_swap)
+            install_zstd(zst, rec["tree"], root, patterns, live_tree)
 
         if len(heads) > 1:
             chosen = publish_record(store, cfg["hostName"], heads, rec["archive"], rec["tree"])
@@ -441,7 +462,7 @@ def run_zstd_op(args, home, cfg, ident, share):
         if live_tree is not None and live_tree != base_tree and live_tree != rec["tree"]:
             confirm_discard(ident, rec, args.discard_local)
         if live_tree != rec["tree"]:
-            install_zstd(zst, rec["tree"], root, patterns, lambda: scan_tree(root, patterns)[0])
+            install_zstd(zst, rec["tree"], root, patterns, live_tree)
         ver = publish_record(store, cfg["hostName"], heads or ([cur] if cur else []), rec["archive"], rec["tree"])
         records, heads, _ = load_history(store, ver)
         prune_archives(store, records, heads, ver, keep)
