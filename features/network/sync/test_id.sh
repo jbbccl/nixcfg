@@ -44,13 +44,23 @@ sops decrypt --input-type binary --output-type binary "$dest.key" > "$dir/key.pe
 id=$(syncthing --home="$dir" device-id)
 [[ $(head -n 1 "$dest.pem") == "# $id" ]]
 export TEST_HOST="$host" TEST_SECRETS="$PWD/${dest%/*}"
-actual=$(nix eval --offline --no-write-lock-file --impure --raw "$repo#nixosConfigurations.lap" \
-  --apply 'h: let self = h._module.specialArgs.self; in
-    (self.lib.mkSystem (builtins.getEnv "TEST_HOST") [
+eval_out=$(nix eval --offline --no-write-lock-file --impure --raw "$repo#nixosConfigurations.lap" \
+  --apply 'h: let
+    self = h._module.specialArgs.self;
+    host = builtins.getEnv "TEST_HOST";
+    c = (self.lib.mkSystem host [
       self.nixosModules.common
-      { features.sync.enable = true; secrets.path = builtins.getEnv "TEST_SECRETS"; }
-    ]).config.features.sync.deviceId')
-[[ $actual == "$id" ]]
+      {
+        features.sync = {
+          enable = true;
+          peers.pc = { id = "PA7T43O-M7HCA3I-A2P7Y5Z-E2IS4GO-36CMFE5-AH7CSKN-6EUNQQ2-BPLLHAB"; address = "192.0.2.1"; };
+          shares.w = { path = "w"; hosts = [host "pc"]; };
+        };
+        secrets.path = builtins.getEnv "TEST_SECRETS";
+      }
+    ]).config;
+  in "${c.features.sync.deviceId}|${c.services.syncthing.cert}"')
+[[ ${eval_out%%|*} == "$id" && ${eval_out#*|} == /nix/store/* ]]
 bash -euo pipefail "$script"
 git diff --exit-code --quiet
 

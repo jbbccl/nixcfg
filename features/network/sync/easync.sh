@@ -55,6 +55,10 @@ fi
 
 while IFS= read -r folder; do
   fid=$(jq -r '.id' <<< "$folder")
+  if [[ $(jq -r '.paused' <<< "$folder") == "true" ]]; then
+    echo "$fid  local: Paused"
+    continue
+  fi
   fid_uri=$(jq -rn --arg v "$fid" '$v | @uri')
   fstat=$(st_api GET "/rest/db/status?folder=$fid_uri")
   jq -r --arg id "$fid" '

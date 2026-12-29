@@ -30,7 +30,7 @@
   certStorePath =
     if builtins.hasContext cfg.certFile
     then cfg.certFile
-    else toString (/. + cfg.certFile);
+    else "${/. + cfg.certFile}";
   easync = pkgs.writeShellApplication {
     name = "easync";
     runtimeInputs = with pkgs; [coreutils curl gnused jq easytier];

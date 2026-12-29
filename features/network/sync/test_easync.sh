@@ -65,6 +65,7 @@ st_post() {
 
 st_post "/rest/config/devices" "{\"deviceID\":\"$peer_id\",\"name\":\"pc\",\"addresses\":[\"tcp://10.144.144.1:22000\"]}"
 st_post "/rest/config/folders" "{\"id\":\"minecraft save\",\"label\":\"minecraft save\",\"path\":\"$tmp/world\",\"fsWatcherEnabled\":false,\"devices\":[{\"deviceID\":\"$my_id\"},{\"deviceID\":\"$peer_id\"}]}"
+st_post "/rest/config/folders" "{\"id\":\"paused-dir\",\"label\":\"paused-dir\",\"path\":\"$tmp/paused\",\"paused\":true,\"fsWatcherEnabled\":false,\"devices\":[{\"deviceID\":\"$my_id\"},{\"deviceID\":\"$peer_id\"}]}"
 st_post "/rest/config/folders" "{\"id\":\"solo\",\"label\":\"solo\",\"path\":\"$tmp/solo\",\"fsWatcherEnabled\":false,\"devices\":[{\"deviceID\":\"$my_id\"}]}"
 
 # Write file after folder setup with fsWatcherEnabled=false so only easync's POST /rest/db/scan detects it
@@ -74,4 +75,5 @@ out=$(STCONFDIR="$tmp/st" STGUIADDRESS="unix://$tmp/st.sock" bash -euo pipefail 
 [[ $out == *"10.144.144.1"* ]]
 [[ $out == *"minecraft save"* && $out == *"Up to Date (1 files)"* ]]
 [[ $out == *"pc"* && $out == *"offline"* && $out == *"pending"* ]]
+[[ $out == *"paused-dir  local: Paused"* ]]
 [[ $out == *"solo"* && $out == *"Up to Date (0 files)"* ]]
