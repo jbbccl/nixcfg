@@ -293,7 +293,6 @@ def test_live_status():
             })
             (home / "live-codex/rollout.jsonl").write_text("{}\n")
             (home / "live-codex/ignored.tmp").touch()
-            api.call("POST", "/rest/db/scan?folder=codex")
 
             out = run(home, extra_env=env)
             assert f"pc  192.0.2.1  offline  {peer_id[:7]}" in out

@@ -577,6 +577,10 @@ def cmd_status(home, cfg):
                     if f.get("paused"):
                         folder_rows.append((fid, "local", "Paused"))
                         continue
+                    try:
+                        api.call("POST", f"/rest/db/scan?folder={quote(fid)}", timeout=15)
+                    except (OSError, http.client.HTTPException, ValueError):
+                        pass
                     st = api.call("GET", f"/rest/db/status?folder={quote(fid)}")
                     err = st.get("invalid") or st.get("error") or (f"pullErrors={st['pullErrors']}" if st.get("pullErrors") else "")
                     synced = fmt_time((stats.get(fid, {}).get("lastFile") or {}).get("at"))
