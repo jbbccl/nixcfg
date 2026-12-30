@@ -1,4 +1,8 @@
 {
+  lib,
+  pkgs,
+  ...
+}:{
   imports = [
     ./hardware-configuration.nix
     ./boot.nix
@@ -18,6 +22,10 @@
 
   core.user.username = "hjl";
 
+  environment.systemPackages = [
+    pkgs.wechat
+  ];
+
   features = {
     niri.mouseAccelSpeed = -0.2;
 
@@ -30,9 +38,11 @@
     ssh.enable = true;
     vnc.enable = true;
     moonlight.enable = true;
+    sunshine.enable = true;
     easytier = {
       enable = true;
       ipv4 = "10.144.144.3/24";
+      peerSecrets = ["peer_lap" "peer_pc"];
       peers = ["wss://app.bigdogbarks.top"];
     };
 
