@@ -9,46 +9,29 @@
 }: let
   cfg = config.features.sync;
   user = config.users.users.${username};
-  configDir = "${user.home}/.local/state/syncthing";
-  safePath = p:
-    p != null
-    && !(lib.hasPrefix "/" p)
-    && !(lib.hasSuffix "/" p)
-    && lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" p);
-  overlaps = a: b: a == b || lib.hasPrefix "${a}/" b || lib.hasPrefix "${b}/" a;
+
+  # 本机参与的共享与对端
   localShares = lib.filterAttrs (_: s: lib.elem hostName s.hosts) cfg.shares;
-  sharePaths = lib.filter (p: p != null) (map (s: s.path) (builtins.attrValues localShares));
-  reservedPaths = [".local/share/easync" ".local/state/easync" ".local/state/syncthing"];
-  folderId = id: s: if s.mode == "zstd" then "easync-${id}" else id;
-  noOverlap =
-    lib.lists.allUnique sharePaths
-    && lib.all (p: !(lib.any (overlaps p) reservedPaths) && !(lib.any (lib.hasPrefix "${p}/") sharePaths)) sharePaths;
-  peers = s: lib.filter (name: name != hostName && cfg.peers ? ${name}) (lib.unique s.hosts);
+  sharePeers = s: lib.filter (n: n != hostName && cfg.peers ? ${n}) (lib.unique s.hosts);
+  peers = lib.getAttrs (lib.unique (lib.concatMap sharePeers (builtins.attrValues localShares))) cfg.peers;
   ready = localShares != {};
-  devices = lib.getAttrs (lib.unique (lib.concatMap peers (builtins.attrValues localShares))) cfg.peers;
+
+  # 路径安全与冲突校验
+  folderId = id: s: if s.mode == "zstd" then "easync-${id}" else id;
+  safePath = p: p != null && lib.all (x: !lib.elem x ["" "." ".."]) (lib.splitString "/" p);
+  reserved = [".local/share/easync" ".local/state/easync" ".local/state/syncthing"];
+  allPaths = reserved ++ lib.filter (p: p != null) (lib.mapAttrsToList (_: s: s.path) localShares);
+  noOverlap =
+    lib.lists.allUnique allPaths
+    && !(lib.any (a: lib.any (b: lib.hasPrefix "${a}/" b) allPaths) allPaths);
+
   easyncConfig = pkgs.writeText "easync.json" (builtins.toJSON {
-    inherit hostName ready sharePaths;
-    peers = devices;
-    managedFolders = lib.concatMap (id: [id "easync-${id}"]) (builtins.attrNames cfg.shares);
-    folders = lib.mapAttrs' (id: s: let
-      archive = s.mode == "zstd";
-    in lib.nameValuePair (folderId id s) {
-      path = if archive then "${user.home}/.local/share/easync/${id}" else "${user.home}/${s.path}";
-      type = "sendreceive";
-      hosts = peers s;
-      fsWatcherDelayS = if archive then 5 else 30;
-      ignorePatterns = if archive then null else s.ignorePatterns;
-      versioning = if archive then {type = "";} else {
-        type = "staggered";
-        params = {
-          cleanInterval = "3600";
-          maxAge = "2592000";
-        };
-      };
+    inherit hostName peers;
+    managed = builtins.attrNames cfg.shares;
+    shares = lib.mapAttrs (_: s: {
+      inherit (s) mode path ignorePatterns keep;
+      hosts = sharePeers s;
     }) localShares;
-    zstdShares = lib.mapAttrs (_: s: {
-      inherit (s) path ignorePatterns keep;
-    }) (lib.filterAttrs (_: s: s.mode == "zstd") localShares);
   });
   easync = pkgs.writeShellScriptBin "easync" ''
     export PATH=${lib.makeBinPath [pkgs.coreutils pkgs.easytier]}
@@ -56,8 +39,7 @@
   '';
 in {
   options.features.sync = {
-    enable = lib.mkEnableOption "EasyTier 私网下通过 Syncthing 同步（支持 direct 直连与 zstd 整包交接）";
-    introducer = lib.mkEnableOption "作为 Syncthing 介绍人";
+    enable = lib.mkEnableOption "EasyTier 私网下通过 Syncthing 同步";
     shares = lib.mkOption {
       default = {};
       type = lib.types.attrsOf (lib.types.submodule {
@@ -88,22 +70,14 @@ in {
     peers = lib.mkOption {
       internal = true;
       default = {};
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          introducer = lib.mkEnableOption "远端介绍人";
-          address = lib.mkOption {type = lib.types.nonEmptyStr;};
-        };
-      });
+      type = lib.types.attrsOf lib.types.nonEmptyStr;
     };
   };
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username}.home.packages = [easync];
+
     assertions = [
-      {
-        assertion = lib.count (d: d.introducer) (builtins.attrValues devices) + (if cfg.introducer then 1 else 0) <= 1;
-        message = "At most one Syncthing introducer is allowed";
-      }
       {
         assertion = lib.all (id: builtins.match "[a-zA-Z0-9][a-zA-Z0-9_-]*" id != null) (builtins.attrNames cfg.shares);
         message = "Invalid sync share ID";
@@ -122,6 +96,7 @@ in {
       }
     ];
 
+    # Syncthing 服务与私网隔离
     services.syncthing = lib.mkIf ready {
       enable = true;
       overrideDevices = false;
@@ -129,7 +104,7 @@ in {
       user = username;
       group = user.group;
       dataDir = user.home;
-      inherit configDir;
+      configDir = "${user.home}/.local/state/syncthing";
       settings.options = {
         listenAddresses = ["tcp://0.0.0.0:22000"];
         globalAnnounceEnabled = false;
@@ -146,7 +121,7 @@ in {
       serviceConfig = {
         UMask = "0077";
         IPAddressDeny = "any";
-        IPAddressAllow = ["localhost"] ++ map (d: d.address) (builtins.attrValues devices);
+        IPAddressAllow = ["localhost"] ++ builtins.attrValues peers;
       };
     };
     features = lib.optionalAttrs (options ? features.easytier) {

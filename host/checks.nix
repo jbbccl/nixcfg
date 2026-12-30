@@ -51,9 +51,9 @@ self: let
   ];
   offline = evaluate [{features.hmcl.enable = true; features.vnc.enable = true;}];
   testPeers = {
-    pc = {introducer = true; address = "192.0.2.1";};
-    hjl.address = "192.0.2.3";
-    unrelated.address = "192.0.2.4";
+    pc = "192.0.2.1";
+    hjl = "192.0.2.3";
+    unrelated = "192.0.2.4";
   };
   mkSync = extra: (self.lib.mkSystem "test" [
     self.nixosModules.common
@@ -89,15 +89,9 @@ self: let
   };
   unpaired = mkSync {};
   empty = mkSync {features.sync.shares = lib.mkForce {};};
-  duplicate = mkSync {features.sync = {peers = testPeers; introducer = true;};};
   collision = mkSync {features.sync.shares.easync-world = {hosts = ["test"]; path = "other";};};
   badPath = mkSync {features.sync.shares.world.path = lib.mkForce "../escape";};
-  badOverlap = mkSync {
-    features.sync.shares.parent = {
-      path = "Game/Mite";
-      hosts = ["test" "pc"];
-    };
-  };
+  badOverlap = mkSync {features.sync.shares.parent = {path = "Game/Mite"; hosts = ["test" "pc"];};};
   badReserved = mkSync {features.sync.shares.world.path = lib.mkForce ".local/share/easync/foo";};
   badMissingPath = mkSync {features.sync.shares.orphan.hosts = ["test" "pc"];};
   assertionsPass = c: lib.all (a: a.assertion) c.assertions;
@@ -126,8 +120,7 @@ in
   assert !(lib.elem 25565 manual.networking.firewall.allowedUDPPorts);
   assert !dev.services.syncthing.enable && !iso.config.features.sync.enable;
   assert assertionsPass sync && assertionsPass directWorld && assertionsPass unpaired;
-  assert !(assertionsPass collision);
-  assert !(assertionsPass duplicate) && !(assertionsPass badPath);
+  assert !(assertionsPass collision) && !(assertionsPass badPath);
   assert !(assertionsPass badOverlap) && !(assertionsPass badReserved) && !(assertionsPass badMissingPath);
   assert unpaired.services.syncthing.enable && unpaired.systemd.services.syncthing.serviceConfig.IPAddressAllow == ["localhost"];
   assert !empty.services.syncthing.enable && !(empty.networking.firewall.interfaces ? easytier0);
@@ -144,8 +137,7 @@ in
   assert hasPkg "easync" sync && hasPkg "easync" unpaired && !(hasPkg "syncctl" sync);
   assert directWorld.features.sync.shares.world.mode == "direct";
   assert directWorld.features.sync.shares.world.ignorePatterns == ["session.lock"];
-  assert lap.features.sync.peers.pc.introducer == self.nixosConfigurations.pc.config.features.sync.introducer;
-  assert lap.features.sync.peers.hjl.address == "10.144.144.3";
+  assert lap.features.sync.peers == {hjl = "10.144.144.3"; pc = "10.144.144.1";};
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
   assert builtins.attrNames lap.features.sync.shares == ["agy" "codex" "dsh" "minecraft"];

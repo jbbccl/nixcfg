@@ -9,7 +9,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import ssl
 import stat
 import subprocess
@@ -26,36 +25,30 @@ HASH = re.compile(r"[0-9a-f]{64}")
 AUTO_IGNORE = {".stfolder", ".stversions"}
 
 
+# --- 基础工具 ---
+
 def require(ok, msg):
     if not ok:
         raise ValueError(msg)
 
 
+def quote(s):
+    return urllib.parse.quote(s, safe="")
+
+
 def fmt_bytes(n):
     if n >= 1048576:
         return f"{n / 1048576:.1f} MiB"
-    if n >= 1024:
-        return f"{n / 1024:.1f} KiB"
-    return f"{n} B"
+    return f"{n / 1024:.1f} KiB" if n >= 1024 else f"{n} B"
 
 
 def sha256_file(path):
-    st = path.lstat()
-    require(stat.S_ISREG(st.st_mode), f"非普通文件: {path}")
+    require(stat.S_ISREG(path.lstat().st_mode), f"非普通文件: {path}")
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-class UnixHTTPConnection(http.client.HTTPConnection):
-    def __init__(self, sock_path, timeout=5):
-        super().__init__("syncthing.local", timeout=timeout)
-        self.sock_path = sock_path
-
-    def connect(self):
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
-        self.sock.connect(self.sock_path)
-
+# --- Syncthing API 与配对 ---
 
 class SyncthingAPI:
     def __init__(self, home, *, retries=1):
@@ -72,29 +65,25 @@ class SyncthingAPI:
         self.api_key = elem.text
 
     def call(self, method, path, payload=None, timeout=5):
+        u = urllib.parse.urlsplit(self.gui_addr)
+        require(u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1", "::1"),
+                "Syncthing API 仅允许本机地址")
+        url_path = u.path.rstrip("/") + path
+        body = json.dumps(payload).encode() if payload is not None else None
         for attempt in range(self.retries):
             try:
                 if not self.api_key:
                     self._load_key()
-                if self.gui_addr.startswith("unix://"):
-                    conn = UnixHTTPConnection(self.gui_addr.removeprefix("unix://"), timeout=timeout)
-                    url_path = path
-                else:
-                    u = urllib.parse.urlsplit(self.gui_addr)
-                    require(u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1", "::1"),
-                            "Syncthing API 仅允许本机地址或 Unix 套接字")
-                    conn = http.client.HTTPConnection(u.hostname, u.port or 8384, timeout=timeout)
-                    url_path = u.path.rstrip("/") + path
+                conn = http.client.HTTPConnection(u.hostname, u.port or 8384, timeout=timeout)
                 try:
-                    data = json.dumps(payload).encode() if payload is not None else None
-                    conn.request(method, url_path, body=data,
+                    conn.request(method, url_path, body=body,
                                  headers={"X-API-Key": self.api_key, "Content-Type": "application/json"})
                     resp = conn.getresponse()
-                    body = resp.read()
+                    raw = resp.read()
                 finally:
                     conn.close()
                 require(200 <= resp.status < 300, f"Syncthing HTTP {resp.status}: {path}")
-                return json.loads(body) if body else None
+                return json.loads(raw) if raw else None
             except (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError):
                 if attempt + 1 >= self.retries:
                     raise
@@ -102,100 +91,69 @@ class SyncthingAPI:
                 time.sleep(0.25)
 
 
-def discover_id(api, address):
-    # The certificate is only a candidate until the user verifies its ID.
-    pem = ssl.get_server_certificate((str(ipaddress.IPv4Address(address)), 22000), timeout=5)
-    digest = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).digest()
-    raw = base64.b32encode(digest).decode().rstrip("=")
-    result = api.call("GET", f"/rest/svc/deviceid?id={raw}")
-    require(result.get("id"), "无法确认远端设备 ID")
-    return result["id"]
+def discover_id(api, ip):
+    pem = ssl.get_server_certificate((str(ipaddress.IPv4Address(ip)), 22000), timeout=5)
+    raw = base64.b32encode(hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).digest()).decode().rstrip("=")
+    res = api.call("GET", f"/rest/svc/deviceid?id={raw}")
+    require(res.get("id"), "无法确认远端设备 ID")
+    return res["id"]
 
 
-def paired_devices(devices, peers, my_id, host, pair_id):
-    addresses = {name: f"tcp://{p['address']}:22000" for name, p in peers.items()}
+def configure(api, home, cfg, my_id, host=None, pair_id=None):
+    conf = api.call("GET", "/rest/config")
+    devices = {d["deviceID"]: d for d in conf["devices"] if not d.get("introducedBy")}
     if host:
-        old = [key for key, d in devices.items() if key != my_id and d.get("name") == host]
+        old = [k for k, d in devices.items() if k != my_id and d.get("name") == host]
         if pair_id:
             require(pair_id != my_id, "不能与本机配对")
-            direct_old = [key for key in old if not devices[key].get("introducedBy")]
-            require(not direct_old or direct_old == [pair_id], f"{host} 的身份已改变，请先核实并取消旧配对")
-            for stale in set(old) - {pair_id}:
-                del devices[stale]
+            require(not old or old == [pair_id], f"{host} 的身份已改变，请先核实并取消旧配对")
             require(pair_id not in devices or pair_id in old, "该设备已绑定其他主机")
-            devices.setdefault(pair_id, {"deviceID": pair_id}).update(
-                name=host, addresses=[addresses[host]], introducedBy="")
+            devices.setdefault(pair_id, {"deviceID": pair_id})["name"] = host
         else:
             require(len(old) == 1, f"{host} 尚未配对或名称不唯一")
             del devices[old[0]]
 
     paired = {}
-    introducers = set()
-    for key, device in list(devices.items()):
-        if key == my_id or device.get("introducedBy"):
+    for key, d in devices.items():
+        if key == my_id:
             continue
-        name = device.get("name")
-        peer = peers.get(name)
-        if not peer:
-            device["introducer"] = False
-            continue
-        require(name not in paired, f"{name} 存在多个设备 ID，请在 Syncthing 中核对")
-        paired[name] = key
-        is_intro = bool(peer["introducer"])
-        if is_intro:
-            introducers.add(key)
-        device.update(addresses=[addresses[name]], introducer=is_intro,
-                      autoAcceptFolders=False, allowedNetworks=[peer["address"] + "/32"])
-
-    for key, device in list(devices.items()):
-        source = device.get("introducedBy")
-        if key == my_id or not source:
-            continue
-        name = device.get("name")
-        peer = peers.get(name)
-        if not peer or source not in introducers:
-            if name in peers or source not in devices or not devices[source].get("introducer"):
-                del devices[key]
+        name = d.get("name")
+        ip = cfg["peers"].get(name)
+        if not ip:
+            d["introducer"] = False
             continue
         require(name not in paired, f"{name} 存在多个设备 ID，请在 Syncthing 中核对")
         paired[name] = key
-        device.update(addresses=[addresses[name]], introducer=False,
-                      autoAcceptFolders=False, allowedNetworks=[peer["address"] + "/32"])
-    return paired
+        d.update(addresses=[f"tcp://{ip}:22000"], introducer=False,
+                 autoAcceptFolders=False, allowedNetworks=[f"{ip}/32"])
 
-
-def configure(api, cfg, my_id, host=None, pair_id=None):
-    conf = api.call("GET", "/rest/config")
-    devices = {d["deviceID"]: d for d in conf["devices"]}
-    paired = paired_devices(devices, cfg["peers"], my_id, host, pair_id)
+    managed = {f for s in cfg["managed"] for f in (s, f"easync-{s}")}
     existing = {f["id"]: f for f in conf["folders"] or []}
-    folders = [f for fid, f in existing.items() if fid not in cfg["managedFolders"]]
-    for fid, spec in cfg["folders"].items():
-        settings = spec.copy()
-        hosts = settings.pop("hosts")
-        ignores = settings.pop("ignorePatterns")
+    folders = [f for fid, f in existing.items() if fid not in managed]
+    for sid, s in cfg["shares"].items():
+        archive = s["mode"] == "zstd"
+        fid = f"easync-{sid}" if archive else sid
+        settings = {
+            "path": str(home / (f".local/share/easync/{sid}" if archive else s["path"])),
+            "type": "sendreceive",
+            "fsWatcherDelayS": 5 if archive else 30,
+            "versioning": {"type": ""} if archive else {
+                "type": "staggered",
+                "params": {"cleanInterval": "3600", "maxAge": "2592000"},
+            },
+        }
         folder = existing.get(fid, {"id": fid, "label": fid, "devices": []})
-        members = {m["deviceID"]: m for m in folder["devices"] or []}
-        if ignores is not None and not folder.get("paused") and (not host or fid not in existing):
-            # Install ignores before sharing a newly added directory with existing peers.
+        if not archive and not folder.get("paused") and (not host or fid not in existing):
             if fid not in existing:
                 api.call("POST", "/rest/config/folders", {**folder, **settings})
-            q_fid = urllib.parse.quote(fid, safe="")
-            api.call("POST", f"/rest/db/ignores?folder={q_fid}", {"ignore": ignores})
+            api.call("POST", f"/rest/db/ignores?folder={quote(fid)}", {"ignore": s["ignorePatterns"]})
+        members = {m["deviceID"]: m for m in folder["devices"] or []}
         allowed = [{"deviceID": my_id}]
-        for name in hosts:
-            key = paired.get(name)
-            if not key:
-                continue
-            member = members.get(key, {"deviceID": key})
-            source = devices[key].get("introducedBy")
-            if source:
-                # Accept only the specific share granted by the configured introducer.
-                if not devices.get(source, {}).get("introducer") or member.get("introducedBy") != source:
-                    continue
-            elif key == pair_id:
+        for name in s["hosts"]:
+            if key := paired.get(name):
+                member = members.get(key, {"deviceID": key})
                 member.pop("introducedBy", None)
-            allowed.append(member)
+                allowed.append(member)
         folder.update(settings, devices=allowed)
         folders.append(folder)
     conf.update(devices=list(devices.values()), folders=folders)
@@ -203,45 +161,43 @@ def configure(api, cfg, my_id, host=None, pair_id=None):
 
 
 def cmd_device(args, home, cfg):
-    require(cfg["ready"], "本机没有启用的同步资源")
+    require(cfg["shares"], "本机没有启用的同步资源")
     api = SyncthingAPI(home, retries=40 if args.cmd == "_configure" else 1)
     my_id = api.call("GET", "/rest/system/status")["myID"]
     if args.cmd == "id":
         print(my_id)
         return
     if args.cmd == "_configure":
-        configure(api, cfg, my_id)
+        configure(api, home, cfg, my_id)
         return
     host = args.host
-    require(host in cfg["peers"], f"未授权的对端: {host}")
-    peer = cfg["peers"][host]
+    ip = cfg["peers"].get(host)
+    require(ip, f"未授权的对端: {host}")
     key = None
     if args.cmd == "pair":
-        key = discover_id(api, peer["address"])
-        print(f"{host} ({peer['address']})  设备 ID: {key}")
-        print("共享目录:", ", ".join(fid for fid, s in cfg["folders"].items() if host in s["hosts"]))
-        if peer["introducer"]:
-            print("此设备是介绍人，能向共同共享的目录引入其他设备。")
+        key = discover_id(api, ip)
+        shared = [f"easync-{k}" if s["mode"] == "zstd" else k for k, s in cfg["shares"].items() if host in s["hosts"]]
+        print(f"{host} ({ip})  设备 ID: {key}\n共享目录: {', '.join(shared)}")
         prompt = "请与对方 easync id 核对，确认信任？[y/N] "
     else:
         prompt = f"确认取消与 {host} 的配对？[y/N] "
     require(input(prompt).strip().lower() == "y", "已取消")
-    configure(api, cfg, my_id, host, key)
+    configure(api, home, cfg, my_id, host, key)
     print(host, "已在本机配对，请确认对端也已配对" if key else "已取消本机配对")
 
 
 def try_rescan(home, folder_id):
     try:
-        api = SyncthingAPI(home)
-        q = f"?folder={urllib.parse.quote(folder_id, safe='')}"
-        api.call("POST", f"/rest/db/scan{q}", timeout=3)
+        SyncthingAPI(home).call("POST", f"/rest/db/scan?folder={quote(folder_id)}", timeout=3)
     except Exception:
         pass
 
 
+# --- 目录扫描与 zstd 归档 ---
+
 def is_ignored(rel_posix, patterns):
     parts = rel_posix.split("/")
-    if any(p in AUTO_IGNORE or p.startswith(".syncthing.") or p.startswith("~syncthing~") for p in parts):
+    if any(p in AUTO_IGNORE or p.startswith((".syncthing.", "~syncthing~")) for p in parts):
         return True
     for pat in patterns:
         if "/" in pat:
@@ -256,22 +212,20 @@ def scan_tree(root, patterns, *, replacing=False):
     if not root.exists() and not root.is_symlink():
         return None, []
     require(root.is_dir(), f"目标不是目录: {root}")
-    manifest = {}
-    entries = []
+    manifest, entries = {}, []
 
     def walk(cur):
         for p in sorted(cur.iterdir(), key=lambda x: x.name):
             rel = p.relative_to(root).as_posix()
+            mode = p.lstat().st_mode
             if is_ignored(rel, patterns):
                 if replacing:
-                    mode = p.lstat().st_mode
                     if (p.name == "session.lock" and stat.S_ISREG(mode)) or p.name == ".stfolder":
                         continue
                     if p.name == ".stversions" and stat.S_ISDIR(mode) and not any(p.iterdir()):
                         continue
                     raise ValueError(f"拒绝删除忽略项，请先移出目录: {p}")
                 continue
-            mode = p.lstat().st_mode
             if stat.S_ISDIR(mode):
                 manifest[rel] = None
                 entries.append((rel, True))
@@ -283,8 +237,7 @@ def scan_tree(root, patterns, *, replacing=False):
                 raise ValueError(f"拒绝目录内软链或特殊文件: {p}")
 
     walk(root)
-    digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
-    return digest, entries
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest(), entries
 
 
 def pack_zstd(root, entries, dst):
@@ -313,28 +266,26 @@ def install_zstd(archive, expected_tree, target, patterns, live_tree):
     real_target.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".easync-", dir=real_target.parent))
     try:
-        def archive_filter(member, dest):
+        def check_member(member, dest):
             member = tarfile.data_filter(member, dest)
             require(not is_ignored(Path(member.name).as_posix(), patterns), f"快照含忽略项: {member.name}")
             return member
 
         with tarfile.open(archive, "r:zst") as tf:
-            tf.extractall(stage, filter=archive_filter)
+            tf.extractall(stage, filter=check_member)
         require(scan_tree(stage, patterns)[0] == expected_tree, f"快照解压校验失败: {archive.name}")
-        now_tree, _ = scan_tree(target, patterns, replacing=True)
-        require(now_tree == live_tree, "解压期间本地目录发生变化，已中止")
+        require(scan_tree(target, patterns, replacing=True)[0] == live_tree, "解压期间本地目录发生变化，已中止")
         flag = "--update=none-fail" if live_tree is None else "--exchange"
         subprocess.run(["mv", "-T", "--no-copy", flag, str(stage), str(real_target)], check=True)
-    except Exception:
+    finally:
         shutil.rmtree(stage, ignore_errors=True)
-        raise
-    if live_tree is not None:
-        try:
-            old_tree, _ = scan_tree(stage, patterns, replacing=True)
-            require(old_tree == live_tree, "切换瞬间原目录发生变化")
-        except (ValueError, OSError) as exc:
-            raise ValueError(f"{exc}，旧副本已保留在 {stage}") from exc
-        shutil.rmtree(stage)
+
+
+# --- 快照历史与回收 ---
+
+def archive_ok(store, archive_hash):
+    zst = store / f"{archive_hash}.tar.zst"
+    return zst.is_file() and sha256_file(zst) == archive_hash
 
 
 def load_history(store, saved=None):
@@ -377,9 +328,9 @@ def publish_record(store, host, parents, archive_hash, tree_hash):
     dst = store / f"{key}.json"
     if not dst.exists():
         with tempfile.TemporaryDirectory(dir=store.parent) as tmp:
-            tmp_path = Path(tmp) / dst.name
-            tmp_path.write_bytes(raw)
-            tmp_path.replace(dst)
+            staged = Path(tmp) / dst.name
+            staged.write_bytes(raw)
+            staged.replace(dst)
     return key
 
 
@@ -387,13 +338,11 @@ def prune_archives(store, records, heads, saved, keep):
     keep_blobs = {records[k]["archive"] for k in heads}
     if saved in records:
         keep_blobs.add(records[saved]["archive"])
-    # A parent is older than all its children, even when clocks disagree.
     children = dict.fromkeys(records, 0)
     for rec in records.values():
         for parent in rec["parents"]:
             children[parent] += 1
-    frontier = set(heads)
-    recent = set()
+    frontier, recent = set(heads), set()
     while frontier and len(recent) < keep:
         key = max(frontier, key=lambda k: (records[k]["time"], k))
         frontier.remove(key)
@@ -402,40 +351,21 @@ def prune_archives(store, records, heads, saved, keep):
             children[parent] -= 1
             if not children[parent]:
                 frontier.add(parent)
-    # Syncthing may deliver an archive before its metadata.
     expired = {rec["archive"] for rec in records.values()} - keep_blobs - recent
     for archive in store.glob("*.tar.zst"):
         if archive.name.removesuffix(".tar.zst") in expired:
             archive.unlink(missing_ok=True)
 
 
-def save_head(state_file, version):
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    tmp = state_file.with_suffix(".tmp")
-    tmp.write_text(version)
-    tmp.replace(state_file)
+def snapshot_state(home, ident, *, allow_missing=False):
+    store = home / ".local/share/easync" / ident
+    state_file = home / ".local/state/easync" / f"{ident}.head"
+    cur = state_file.read_text().strip() if state_file.is_file() else None
+    records, heads = load_history(store, None if allow_missing else cur)
+    return store, state_file, cur, records, heads
 
 
-def confirm_discard(ident, target_rec, force):
-    if force:
-        return
-    print(f"{ident}: 检测到本地存档有未提交改动（可能误开过旧档）")
-    print(f"  目标快照: {target_rec['host']}  {target_rec['time']}")
-    ans = input("输入 discard 丢弃本地未提交改动并替换为该快照（其他输入取消）: ").strip()
-    require(ans == "discard", "已取消，保留本地未提交改动")
-
-
-def archive_intact(store, archive_hash):
-    path = store / f"{archive_hash}.tar.zst"
-    return path.is_file() and sha256_file(path) == archive_hash
-
-
-def verify_archive_ready(store, archive_hash):
-    zst = store / f"{archive_hash}.tar.zst"
-    require(zst.is_file(), "快照包缺失，可能已清理或仍在传输中")
-    require(sha256_file(zst) == archive_hash, f"快照包校验失败: {zst}")
-    return zst
-
+# --- 状态与快照命令 ---
 
 def cmd_status(home, cfg):
     rc = 0
@@ -444,20 +374,18 @@ def cmd_status(home, cfg):
     if et.returncode == 0:
         print(et.stdout.rstrip())
     else:
-        first = (et.stderr or et.stdout or "未知错误").strip().splitlines()[0]
-        print(f"未连接 ({first})")
+        print(f"未连接 ({(et.stderr or et.stdout or '未知错误').strip().splitlines()[0]})")
         rc = 1
 
     print("\n[Syncthing]")
-    if not cfg["ready"]:
+    if not cfg["shares"]:
         print("未启动（本机没有启用的同步资源）")
     else:
         try:
             api = SyncthingAPI(home)
             my_id = api.call("GET", "/rest/system/status")["myID"]
             conns = api.call("GET", "/rest/system/connections").get("connections", {})
-            devs = {d["deviceID"]: (d.get("name") or d["deviceID"][:7]) +
-                    (" (介绍人)" if d.get("introducer") else "")
+            devs = {d["deviceID"]: d.get("name") or d["deviceID"][:7]
                     for d in api.call("GET", "/rest/config/devices") if d["deviceID"] != my_id}
             if not devs:
                 print("尚未配对，请运行 easync pair <主机名>")
@@ -469,8 +397,7 @@ def cmd_status(home, cfg):
                 if f.get("paused"):
                     print(f"{fid}  local: Paused")
                     continue
-                q_fid = urllib.parse.quote(fid, safe="")
-                st = api.call("GET", f"/rest/db/status?folder={q_fid}")
+                st = api.call("GET", f"/rest/db/status?folder={quote(fid)}")
                 err = st.get("invalid") or st.get("error") or (f"pullErrors={st['pullErrors']}" if st.get("pullErrors") else "")
                 if err:
                     print(f"{fid}  local: ERROR ({err})")
@@ -478,23 +405,23 @@ def cmd_status(home, cfg):
                     print(f"{fid}  local: Up to Date ({st.get('localFiles', 0)} files)")
                 else:
                     print(f"{fid}  local: {st.get('state')} (need {st.get('needTotalItems', 0)} items, {fmt_bytes(st.get('needBytes', 0))})")
-                peers = [d["deviceID"] for d in f.get("devices", []) if d["deviceID"] != my_id]
-                for did in peers:
-                    q_did = urllib.parse.quote(did, safe="")
-                    comp = api.call("GET", f"/rest/db/completion?folder={q_fid}&device={q_did}")
+                for d in f.get("devices", []):
+                    did = d["deviceID"]
+                    if did == my_id:
+                        continue
+                    comp = api.call("GET", f"/rest/db/completion?folder={quote(fid)}&device={quote(did)}")
                     online = "online " if conns.get(did, {}).get("connected") else "offline"
                     need = comp.get("needItems", 0) + comp.get("needDeletes", 0)
                     name = devs.get(did, did[:7])
                     if need == 0 and comp.get("needBytes", 0) == 0:
                         print(f"  {name}  {online}  Up to Date (100%)")
                     else:
-                        pct = comp.get("completion", 0.0)
-                        print(f"  {name}  {online}  {pct:.1f}% ({fmt_bytes(comp.get('needBytes', 0))}, {need} items pending)")
+                        print(f"  {name}  {online}  {comp.get('completion', 0.0):.1f}% ({fmt_bytes(comp.get('needBytes', 0))}, {need} items pending)")
         except Exception as exc:
             print(f"状态查询失败: {exc}")
             rc = 1
 
-    zstd_shares = cfg.get("zstdShares", {})
+    zstd_shares = {k: s for k, s in cfg["shares"].items() if s["mode"] == "zstd"}
     if zstd_shares:
         print("\n[Snapshots]")
         for ident, s in zstd_shares.items():
@@ -506,34 +433,23 @@ def cmd_status(home, cfg):
                 if len(heads) > 1:
                     flags.append(f"FORK/分叉({len(heads)} heads: {','.join(h[:12] for h in heads)})")
                 elif len(heads) == 1 and heads[0] != cur:
-                    h = heads[0]
-                    flags.append(f"待拉取 pull ({h[:12]} from {records[h]['host']})")
+                    flags.append(f"待拉取 pull ({heads[0][:12]} from {records[heads[0]]['host']})")
                 if live_tree is None:
                     flags.append("工作目录不存在")
                 elif (entries or base_tree is not None) and live_tree != base_tree:
                     flags.append("本地已修改 modified")
-                if cur in heads and not archive_intact(store, records[cur]["archive"]):
+                if cur in heads and not archive_ok(store, records[cur]["archive"]):
                     flags.append("当前快照包缺失或损坏")
                     rc = 1
-                if not flags:
-                    flags.append("clean")
-                print(f"{ident}  local: {(cur or '-')[:12]}  {' | '.join(flags)}")
+                print(f"{ident}  local: {(cur or '-')[:12]}  {' | '.join(flags or ['clean'])}")
             except Exception as exc:
                 print(f"{ident}  ERROR: {exc}")
                 rc = 1
     return rc
 
 
-def snapshot_state(home, ident, *, allow_missing=False):
-    store = home / ".local/share/easync" / ident
-    state_file = home / ".local/state/easync" / f"{ident}.head"
-    cur = state_file.read_text().strip() if state_file.is_file() else None
-    records, heads = load_history(store, None if allow_missing else cur)
-    return store, state_file, cur, records, heads
-
-
 def run_zstd_op(args, home, cfg, ident, share):
-    store, state_file, cur, records, heads = snapshot_state(home, ident, allow_missing=args.cmd in ("list", "export"))
+    store, state_file, cur, records, heads = snapshot_state(home, ident, allow_missing=args.cmd == "list")
     base_tree = records[cur]["tree"] if cur in records else None
     root = home / share["path"]
     patterns = share["ignorePatterns"]
@@ -541,24 +457,25 @@ def run_zstd_op(args, home, cfg, ident, share):
     def finish(version, published):
         history, tips = load_history(store, version) if published else (records, heads)
         prune_archives(store, history, tips, version, share.get("keep", 5))
-        save_head(state_file, version)
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = state_file.with_suffix(".tmp")
+        tmp.write_text(version)
+        tmp.replace(state_file)
         if published:
             try_rescan(home, f"easync-{ident}")
 
     if args.cmd == "list":
-        for k in sorted(records.keys(), key=lambda x: (records[x]["time"], x), reverse=True):
+        for k in sorted(records, key=lambda x: (records[x]["time"], x), reverse=True):
             r = records[k]
             cached = "cached" if (store / f"{r['archive']}.tar.zst").is_file() else "missing"
-            mark = "*" if k in heads else " "
-            loc = "local" if k == cur else ""
-            print(f"{k[:12]}  {r['host']}  {r['time']}  {cached}  {mark} {loc}".rstrip())
+            print(f"{k[:12]}  {r['host']}  {r['time']}  {cached}  {'*' if k in heads else ' '} {'local' if k == cur else ''}".rstrip())
         return
 
     if args.cmd == "push":
         require(not heads or heads == [cur], "存在远端新快照或分叉，请先 easync pull")
         tree_hash, entries = scan_tree(root, patterns)
         require(tree_hash is not None and entries, f"目录不存在或为空: {root}")
-        if tree_hash == base_tree and archive_intact(store, records[cur]["archive"]):
+        if tree_hash == base_tree and archive_ok(store, records[cur]["archive"]):
             print(f"{ident}: 无新改动 (unchanged)")
             return
         store.mkdir(parents=True, exist_ok=True)
@@ -578,60 +495,43 @@ def run_zstd_op(args, home, cfg, ident, share):
         return
 
     require(heads, "尚无可用快照")
-    if args.cmd == "pull":
-        prefix = args.choose
-        if prefix is None and len(heads) > 1:
-            print(f"{ident}: 检测到双端离线分叉，请选择要保留的完整存档快照：")
-            for i, h in enumerate(heads, 1):
-                r = records[h]
-                print(f"  [{i}] {h[:12]}  {r['host']}  {r['time']}")
-            sel = input("输入序号或版本前缀（回车取消）: ").strip()
-            require(sel, "存在分叉，未作选择已取消")
-            prefix = heads[int(sel) - 1] if sel.isdecimal() and 1 <= int(sel) <= len(heads) else sel
-        if prefix is None:
-            prefix = heads[0]
-        candidates = heads
+    prefix = args.choose
+    if prefix is None and len(heads) > 1:
+        print(f"{ident}: 检测到双端离线分叉，请选择要保留的完整存档快照：")
+        for i, h in enumerate(heads, 1):
+            print(f"  [{i}] {h[:12]}  {records[h]['host']}  {records[h]['time']}")
+        sel = input("输入序号或版本前缀（回车取消）: ").strip()
+        require(sel, "存在分叉，未作选择已取消")
+        prefix = heads[int(sel) - 1] if sel.isdecimal() and 1 <= int(sel) <= len(heads) else sel
+    if prefix is None:
+        chosen = heads[0]
     else:
-        if args.cmd == "restore":
-            require(len(heads) == 1, "存在分叉，请先 easync pull 选择版本，或用 easync export 导出副本")
-        prefix = args.version
-        candidates = records
+        matches = [k for k in records if k.startswith(prefix)]
+        require(prefix and len(matches) == 1, f"候选版本不存在或前缀不唯一: {prefix}")
+        chosen = matches[0]
 
-    matches = [k for k in candidates if k.startswith(prefix)]
-    require(prefix and len(matches) == 1, f"候选版本不存在或前缀不唯一: {prefix}")
-    chosen = matches[0]
     rec = records[chosen]
-    zst = verify_archive_ready(store, rec["archive"])
-    if args.cmd == "export":
-        target = args.destination.expanduser()
-        require(not os.path.lexists(target), f"导出路径已存在: {target}")
-        target = target.resolve()
-        protected = [store.parent, state_file.parent, home / ".local/state/syncthing"]
-        paths = cfg.get("sharePaths") or [s["path"] for s in cfg["zstdShares"].values()]
-        protected.extend(home / path for path in paths)
-        for path in protected:
-            resolved = path.resolve()
-            require(not (target.is_relative_to(resolved) or resolved.is_relative_to(target)),
-                    f"导出目标与同步目录或状态目录重叠: {path}")
-        install_zstd(zst, rec["tree"], target, patterns, None)
-        print(f"{ident} exported {chosen[:12]} -> {target}")
-        return
+    zst = store / f"{rec['archive']}.tar.zst"
+    require(zst.is_file(), "快照包缺失，可能已清理或仍在传输中")
+    require(sha256_file(zst) == rec["archive"], f"快照包校验失败: {zst}")
 
     live_tree, entries = scan_tree(root, patterns)
-    if live_tree is not None and (entries or base_tree is not None) and live_tree != base_tree and live_tree != rec["tree"]:
-        confirm_discard(ident, rec, args.discard_local)
+    if live_tree is not None and (entries or base_tree is not None) and live_tree not in (base_tree, rec["tree"]):
+        if not args.discard_local:
+            print(f"{ident}: 检测到本地存档有未提交改动（可能误开过旧档）\n  目标快照: {rec['host']}  {rec['time']}")
+            require(input("输入 discard 丢弃本地未提交改动并替换为该快照（其他输入取消）: ").strip() == "discard",
+                    "已取消，保留本地未提交改动")
     if live_tree != rec["tree"]:
         install_zstd(zst, rec["tree"], root, patterns, live_tree)
 
-    publish = args.cmd == "restore" or len(heads) > 1
+    publish = heads != [chosen]
     if publish:
         chosen = publish_record(store, cfg["hostName"], heads, rec["archive"], rec["tree"])
     finish(chosen, published=publish)
-    if args.cmd == "restore":
-        print(f"{ident} restored {chosen[:12]}")
-    else:
-        print(f"{ident} -> {chosen[:12]} ({rec['host']})")
+    print(f"{ident} -> {chosen[:12]} ({rec['host']})")
 
+
+# --- CLI 入口 ---
 
 def main():
     os.umask(0o077)
@@ -643,19 +543,12 @@ def main():
     for name, desc in (("pair", "核对并添加对端"), ("unpair", "取消配对")):
         sub.add_parser(name, help=desc).add_argument("host")
     sub.add_parser("_configure")
-    for name, desc in (("push", "发布快照"), ("pull", "接收快照"), ("list", "列出快照"),
-                       ("restore", "恢复历史快照并发布为新版本"), ("export", "导出历史快照到全新目录")):
+    for name, desc in (("push", "发布快照"), ("pull", "接收或回滚快照"), ("list", "列出快照")):
         p = sub.add_parser(name, help=desc)
-        historical = name in ("restore", "export")
-        p.add_argument("id", nargs=None if historical else "?")
-        if historical:
-            p.add_argument("version")
-        if name in ("pull", "restore"):
-            p.add_argument("--discard-local", action="store_true", help="丢弃本地未提交改动并覆盖")
+        p.add_argument("id", nargs="?")
         if name == "pull":
-            p.add_argument("--choose", metavar="PREFIX", help="指定要保留的分支顶端版本前缀")
-        if name == "export":
-            p.add_argument("destination", type=Path)
+            p.add_argument("--discard-local", action="store_true", help="丢弃本地未提交改动并覆盖")
+            p.add_argument("--choose", metavar="PREFIX", help="指定分支或历史快照的版本前缀")
 
     args = parser.parse_args()
     home = Path.home()
@@ -670,9 +563,9 @@ def main():
             return 1
         return 0
 
-    zstd_shares = cfg.get("zstdShares", {})
+    zstd_shares = {k: s for k, s in cfg["shares"].items() if s["mode"] == "zstd"}
     if not zstd_shares:
-        print("当前主机未配置 mode = \"zstd\" 的快照资源", file=sys.stderr)
+        print('当前主机未配置 mode = "zstd" 的快照资源', file=sys.stderr)
         return 1
     if args.id is not None and args.id not in zstd_shares:
         parser.error(f"未知 zstd 快照资源: {args.id} (可选: {', '.join(zstd_shares)})")

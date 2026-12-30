@@ -37,7 +37,6 @@
     vnc.enable = true;
     moonlight.enable = true;
     sunshine.enable = true;
-    sync.introducer = true;
     easytier = {
       enable = true;
       ipv4 = "10.144.144.1/24";

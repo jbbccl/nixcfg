@@ -1,52 +1,28 @@
 # 主机同步
 
-## 配置共享
+## 共享配置
 
-`daily` 默认启用 `features.sync`。应用模块声明相对用户主目录的路径和忽略规则，[host/sync.nix](../../../host/sync.nix) 分配参与主机并选择同步方式。
+`daily` 默认启用 `features.sync`。应用模块声明相对主目录的路径和忽略规则，[host/sync.nix](../../../host/sync.nix) 分配参与主机并选择同步模式：
 
-| 资源 | 参与主机 | 同步方式 |
+| 资源 | 参与主机 | 模式 |
 | --- | --- | --- |
-| `agy`、`codex`、`dsh` | `lap`、`pc` 中启用了相应应用的主机 | `direct` 直接同步会话目录，使用 Syncthing 的 30 天阶梯版本保留策略 |
-| `minecraft` | `lap`、`pc`、`hjl` 均可读写 | `zstd` 传递整份存档，手动发布和接收 |
+| `agy`、`codex`、`dsh` | 启用了相应应用的 `lap`、`pc` | `direct`：实时直连同步，保留 30 天阶梯历史 |
+| `minecraft` | `lap`、`pc`、`hjl` | `zstd`：整包手动交接，防双端文件拼接 |
 
-启用 `features.sync` 且本机至少有一个共享资源时，Syncthing 会启动。首次启动在 `~/.local/state/syncthing` 生成身份，以后沿用该目录中的证书和私钥。无需把它们或设备 ID 提交到 Git。从旧版升级时，请保留这个目录，在各机运行 `easync id` 确认身份。
+本机存在共享资源时 Syncthing 自动启动，并在 `~/.local/state/syncthing` 持久保存身份。
 
-## 配对与介绍人
+## 配对与状态
 
-双方各运行一次 `easync pair <对端主机名>`。命令从该主机的 EasyTier 地址读取候选设备 ID。请通过可信渠道核对对方的 `easync id`，一致后再输入 `y`。已有同名设备的 ID 发生变化时，程序会拒绝替换。
+共享同一资源的主机之间需双向配对：双方各运行 `easync pair <对端主机名>`，从 EasyTier 地址读取候选 ID，与对方 `easync id` 核对一致后确认。解绑用 `easync unpair <主机名>`。
 
-默认由 pc 担任介绍人。lap 和 hjl 各自与 pc 双向配对后，pc 会向双方介绍 Minecraft 的其他成员。介绍人有权直接向共同目录引入设备，只有可信主机才应担任。启动时会按 Nix 的共享范围核对成员，运行期间的介绍由 Syncthing 处理。
+运行 `easync` 查看 EasyTier 对端、Syncthing 进度和本地快照状态；`syncthing browser` 可打开本机管理界面。
 
-切换时，在旧主机配置中移除 `features.sync.introducer = true;`，在新主机配置中设置同一选项，再让各机应用配置。最多启用一台，也可以全部关闭（关闭或解绑介绍人后，原先仅靠介绍加入的设备会被移除，需改为直接 `easync pair` 配对）。若新介绍人原先是被介绍的设备，请在其他主机上直接与它核对配对。
+## 存档交接（`zstd`）
 
-使用 `easync unpair <主机名>` 取消配对。若只在被介绍设备上取消，它可能再次被介绍人引入；要彻底取消，应先在介绍人端取消该设备，再在对端取消。重装后若本机身份丢失，先在其他主机移除旧配对，再用双方 `easync id` 重新核对新身份并配对。
+1. 退出游戏，在原机运行 `easync push minecraft`，用 `easync` 确认传输完成。
+2. 在接收端运行 `easync pull minecraft` 整包替换存档目录（若本地有未发布改动，输入 `discard` 才会覆盖）。
+3. `easync list minecraft` 查看历史版本（`*` 为分支顶端）：
+   - **解决离线分叉 / 回滚历史版本**：运行 `easync pull minecraft --choose <前缀>` 选定任意 `cached` 快照并发布为新顶端。
+   - **旁路查看旧档**：直接从 `~/.local/share/easync/minecraft/*.tar.zst` 解压到外部目录即可。
 
-运行 `easync` 查看 EasyTier 对端、Syncthing 进度和本地存档状态。它不会要求 Syncthing 全量重扫。服务运行时可用 `syncthing browser` 打开本机管理界面。
-
-## 存档交接
-
-1. 退出游戏，在原机运行 `easync push minecraft`。完成打包后用 `easync` 查看传输进度。
-2. 等接收端收到快照包和清单，运行 `easync pull minecraft` 后再打开游戏。拉取会整体替换存档目录。
-3. 遇到本地修改时，输入 `discard` 会丢弃未发布的进度。想保留进度时请取消操作，先另存本地目录。
-
-用 `easync list minecraft` 查看版本。下列命令中的 `<前缀>` 取自第一列，`*` 标记分支顶端。
-
-- **只取副本**。运行 `easync export minecraft <前缀> ~/world-copy`。目标必须是尚不存在的新目录，且位于共享目录和内部状态目录之外。导出不修改工作存档或发布版本。
-- **解决分叉**。两台机器离线各自发布后，可先分别导出检查，再在一端运行 `easync pull minecraft --choose <前缀>` 选定一个分支顶端。此操作会发布选中的整份存档作为共同后继，其他机器收到后再拉取。
-- **回滚**。运行 `easync restore minecraft <前缀>` 会替换本机存档并发布新版本。若有分叉，需先解决分叉。
-
-## 快照与保留
-
-Syncthing 同步 `~/.local/share/easync/<资源名>` 下的压缩包和版本清单。每份清单记录内容摘要和父版本。本机已应用版本单独记在 `~/.local/state/easync/<资源名>.head`。接收时先校验压缩包，在临时目录解压并校验内容，再检查本地变化并交换目录。
-
-`keep` 默认沿版本关系保留最近 5 个不同压缩包，另保护各分支顶端和本机当前版本。清理保留历史清单，也跳过尚未收到清单的包。`list` 中的 `missing` 表示本机没有该包，可能已清理或尚未传完。
-
-## 从 direct 切换到 zstd
-
-先退出游戏，让各机应用新的 `mode`，停止直接同步工作目录。把原存档目录内非空的 `.stversions` 和需要保留的忽略项移到目录外。发现这些内容时，即使指定 `--discard-local`，程序也会拒绝替换。选定一台机器发布首个快照，其他机器在拉取前先备份各自的存档。
-
-## 排错
-
-- **尚未配对**。检查双方是否完成双向配对、是否共同参与该资源，以及 EasyTier 地址是否已配置；配对时核对两边 `easync id` 显示的 ID。
-- **当前快照包缺失或损坏**。先等待传输。若本机仍有与唯一顶端版本一致的工作存档，运行 `easync push minecraft` 可重新打包。压缩包摘要相同时沿用原版本，否则发布新版本。
-- **本机版本清单缺失**。程序暂停写入。等待同步完成，或从另一台机器的备份恢复对应的 JSON 清单。不要直接删除本机 `.head` 文件。
+Syncthing 同步 `~/.local/share/easync/<资源名>` 下的 `.tar.zst` 与 `.json` 清单，本机当前版本记在 `~/.local/state/easync/<资源名>.head`。`keep`（默认 5）沿版本关系保留最近的快照包及所有分支顶端。
