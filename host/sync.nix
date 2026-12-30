@@ -12,7 +12,7 @@ in {
       codex.hosts = enabledHosts "codex";
       dsh.hosts = enabledHosts "dsh";
       minecraft = {
-        mode = lib.mkDefault "zstd";
+        # mode = lib.mkDefault "zstd";
         path = lib.mkDefault "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
         hosts = ["lap" "pc" "hjl"];
         ignorePatterns = ["session.lock"];
