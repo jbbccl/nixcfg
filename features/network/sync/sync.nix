@@ -117,7 +117,7 @@ in {
       };
     };
     systemd.services.syncthing-init = lib.mkIf ready {
-      postStart = "${easync}/bin/easync _configure";
+      postStart = "${lib.getExe easync} _configure";
     };
     systemd.services.syncthing = lib.mkIf ready {
       serviceConfig = {
@@ -138,7 +138,7 @@ in {
         User = username;
         Group = user.group;
         UMask = "0077";
-        ExecStart = "${easync}/bin/easync _watch";
+        ExecStart = "${lib.getExe easync} _watch";
         ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
         Restart = "on-failure";
         RestartSec = 2;

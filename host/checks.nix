@@ -166,12 +166,13 @@ in
   assert sync.services.syncthing.cert == null && sync.services.syncthing.key == null;
   assert !sync.services.syncthing.overrideDevices && !sync.services.syncthing.overrideFolders;
   assert sync.systemd.services.syncthing.serviceConfig.IPAddressAllow == ["localhost" "192.0.2.3" "192.0.2.1"];
-  assert lib.hasInfix "easync _configure" sync.systemd.services.syncthing-init.postStart;
+  assert lib.hasInfix "/bin/eznc _configure" sync.systemd.services.syncthing-init.postStart;
+  assert lib.hasInfix "/bin/eznc _watch" sync.systemd.services.syncthing-autopair.serviceConfig.ExecStart;
   assert sync.systemd.services ? syncthing-autopair && sync.systemd.services ? syncthing-autopair-resume;
   assert !(unpaired.systemd.services ? syncthing-autopair);
   assert sync.networking.networkmanager.dispatcherScripts != [];
   assert sync.services.syncthing.configDir == "/home/e/.local/state/syncthing";
-  assert hasPkg "easync" sync && hasPkg "easync" unpaired && !(hasPkg "syncctl" sync);
+  assert hasPkg "eznc" sync && hasPkg "eznc" unpaired && !(hasPkg "syncctl" sync);
   assert directWorld.features.sync.shares.world.mode == "direct";
   assert directWorld.features.sync.shares.world.ignorePatterns == ["session.lock"];
   assert lap.features.sync.peers == {hjl = "10.144.144.3"; pc = "10.144.144.1";};

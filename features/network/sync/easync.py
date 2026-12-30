@@ -47,6 +47,21 @@ def fmt_bytes(n):
     return f"{n / 1024:.1f} KiB" if n >= 1024 else f"{n} B"
 
 
+def fmt_time(ts):
+    if not ts or ts.startswith("0001-"):
+        return ""
+    return datetime.fromisoformat(ts).astimezone().strftime("%m-%d %H:%M")
+
+
+def print_rows(rows, indent=""):
+    if not rows:
+        return
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]) - 1)]
+    for row in rows:
+        head = "  ".join(f"{c:<{w}}" for c, w in zip(row, widths))
+        print(f"{indent}{head}  {row[-1]}".rstrip())
+
+
 def sha256_file(path):
     require(stat.S_ISREG(path.lstat().st_mode), f"非普通文件: {path}")
     with path.open("rb") as f:
@@ -538,40 +553,55 @@ def cmd_status(home, cfg):
             for d in raw_devs:
                 if d.get("name"):
                     by_name.setdefault(d["name"], d["deviceID"])
+            peer_rows = []
             for host, ip in cfg["peers"].items():
                 if did := by_name.get(host):
-                    online = "online " if conns.get(did, {}).get("connected") else "offline"
-                    print(f"peer  {host} ({ip})  {online}  {did[:7]}")
+                    state = "online" if conns.get(did, {}).get("connected") else "offline"
+                    peer_rows.append((host, ip, state, did[:7]))
                 else:
-                    print(f"peer  {host} ({ip})  待上线自动配对")
+                    peer_rows.append((host, ip, "pending", "待上线自动配对"))
+            if peer_rows:
+                print("Peers:")
+                print_rows(peer_rows, indent="  ")
+                print()
+
             folders = api.call("GET", "/rest/config/folders") or []
+            stats = api.call("GET", "/rest/stats/folder") or {}
+            print("Folders:")
             if not folders:
-                print("(无同步目录)")
-            for f in folders:
-                fid = f["id"]
-                if f.get("paused"):
-                    print(f"{fid}  local: Paused")
-                    continue
-                st = api.call("GET", f"/rest/db/status?folder={quote(fid)}")
-                err = st.get("invalid") or st.get("error") or (f"pullErrors={st['pullErrors']}" if st.get("pullErrors") else "")
-                if err:
-                    print(f"{fid}  local: ERROR ({err})")
-                elif st.get("state") == "idle" and st.get("needTotalItems", 0) == 0:
-                    print(f"{fid}  local: Up to Date ({st.get('localFiles', 0)} files)")
-                else:
-                    print(f"{fid}  local: {st.get('state')} (need {st.get('needTotalItems', 0)} items, {fmt_bytes(st.get('needBytes', 0))})")
-                for d in f.get("devices", []):
-                    did = d["deviceID"]
-                    if did == my_id:
+                print("  (无同步目录)")
+            else:
+                folder_rows = []
+                for f in folders:
+                    fid = f["id"]
+                    if f.get("paused"):
+                        folder_rows.append((fid, "local", "Paused"))
                         continue
-                    comp = api.call("GET", f"/rest/db/completion?folder={quote(fid)}&device={quote(did)}")
-                    online = "online " if conns.get(did, {}).get("connected") else "offline"
-                    need = comp.get("needItems", 0) + comp.get("needDeletes", 0)
-                    name = devs.get(did, did[:7])
-                    if need == 0 and comp.get("needBytes", 0) == 0:
-                        print(f"  {name}  {online}  Up to Date (100%)")
+                    st = api.call("GET", f"/rest/db/status?folder={quote(fid)}")
+                    err = st.get("invalid") or st.get("error") or (f"pullErrors={st['pullErrors']}" if st.get("pullErrors") else "")
+                    synced = fmt_time((stats.get(fid, {}).get("lastFile") or {}).get("at"))
+                    if err:
+                        summary = f"ERROR ({err})"
+                    elif st.get("state") == "idle" and st.get("needTotalItems", 0) == 0:
+                        tail = f", sync {synced}" if synced else ""
+                        summary = f"Up to Date ({st.get('localFiles', 0)} files{tail})"
                     else:
-                        print(f"  {name}  {online}  {comp.get('completion', 0.0):.1f}% ({fmt_bytes(comp.get('needBytes', 0))}, {need} items pending)")
+                        summary = f"{st.get('state')} (need {st.get('needTotalItems', 0)} items, {fmt_bytes(st.get('needBytes', 0))})"
+                    folder_rows.append((fid, "local", summary))
+                    for d in f.get("devices", []):
+                        did = d["deviceID"]
+                        if did == my_id:
+                            continue
+                        comp = api.call("GET", f"/rest/db/completion?folder={quote(fid)}&device={quote(did)}")
+                        state = "online" if conns.get(did, {}).get("connected") else "offline"
+                        need = comp.get("needItems", 0) + comp.get("needDeletes", 0)
+                        name = devs.get(did, did[:7])
+                        if need == 0 and comp.get("needBytes", 0) == 0:
+                            detail = "Up to Date (100%)"
+                        else:
+                            detail = f"{comp.get('completion', 0.0):.1f}% ({fmt_bytes(comp.get('needBytes', 0))}, {need} items pending)"
+                        folder_rows.append((f"  {name}", state, detail))
+                print_rows(folder_rows, indent="  ")
         except Exception as exc:
             print(f"状态查询失败: {exc}")
             rc = 1
@@ -579,6 +609,7 @@ def cmd_status(home, cfg):
     zstd_shares = {k: s for k, s in cfg["shares"].items() if s["mode"] == "zstd"}
     if zstd_shares:
         print("\n[Snapshots]")
+        snap_rows = []
         for ident, s in zstd_shares.items():
             try:
                 store, _, cur, records, heads = snapshot_state(home, ident)
@@ -596,10 +627,11 @@ def cmd_status(home, cfg):
                 if cur in heads and not archive_ok(store, records[cur]["archive"]):
                     flags.append("当前快照包缺失或损坏")
                     rc = 1
-                print(f"{ident}  local: {(cur or '-')[:12]}  {' | '.join(flags or ['clean'])}")
+                snap_rows.append((ident, (cur or "-")[:12], " | ".join(flags or ["clean"])))
             except Exception as exc:
-                print(f"{ident}  ERROR: {exc}")
+                snap_rows.append((ident, "ERROR", str(exc)))
                 rc = 1
+        print_rows(snap_rows)
     return rc
 
 
@@ -620,14 +652,17 @@ def run_zstd_op(args, home, cfg, ident, share):
             try_rescan(home, f"easync-{ident}")
 
     if args.cmd == "list":
+        rows = []
         for k in sorted(records, key=lambda x: (records[x]["time"], x), reverse=True):
             r = records[k]
             cached = "cached" if (store / f"{r['archive']}.tar.zst").is_file() else "missing"
-            print(f"{k[:12]}  {r['host']}  {r['time']}  {cached}  {'*' if k in heads else ' '} {'local' if k == cur else ''}".rstrip())
+            mark = " ".join(x for x in ("*" if k in heads else "", "local" if k == cur else "") if x)
+            rows.append((k[:12], r["host"], r["time"], cached, mark))
+        print_rows(rows)
         return
 
     if args.cmd == "push":
-        require(not heads or heads == [cur], "存在远端新快照或分叉，请先 easync pull")
+        require(not heads or heads == [cur], "存在远端新快照或分叉，请先 eznc pull")
         tree_hash, entries = scan_tree(root, patterns)
         require(tree_hash is not None and entries, f"目录不存在或为空: {root}")
         if tree_hash == base_tree and archive_ok(store, records[cur]["archive"]):
@@ -690,7 +725,7 @@ def run_zstd_op(args, home, cfg, ident, share):
 
 def main():
     os.umask(0o077)
-    parser = argparse.ArgumentParser(prog="easync", description="查看 EasyTier/Syncthing 状态，或收发 zstd 整包快照")
+    parser = argparse.ArgumentParser(prog="eznc", description="查看 EasyTier/Syncthing 状态，或收发 zstd 整包快照")
     parser.add_argument("config", type=Path, help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="cmd")
     sub.add_parser("status")

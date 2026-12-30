@@ -283,7 +283,7 @@ def test_live_status():
             assert api.call("GET", "/rest/system/status")["myID"] == my_id
             easync.configure(api, home, cfg, my_id, discovered={})
             out = run(home, extra_env=env)
-            assert "peer  pc (192.0.2.1)  待上线自动配对" in out
+            assert "Peers:" in out and "pc  192.0.2.1  pending  待上线自动配对" in out
 
             easync.configure(api, home, cfg, my_id, discovered={"pc": peer_id})
             api.call("POST", "/rest/config/folders", {
@@ -296,10 +296,10 @@ def test_live_status():
             api.call("POST", "/rest/db/scan?folder=codex")
 
             out = run(home, extra_env=env)
-            assert f"peer  pc (192.0.2.1)  offline  {peer_id[:7]}" in out
-            assert "codex" in out and "Up to Date (1 files)" in out
+            assert f"pc  192.0.2.1  offline  {peer_id[:7]}" in out
+            assert "Folders:" in out and "codex" in out and "Up to Date (1 files)" in out
             assert "pc" in out and "offline" in out and "pending" in out
-            assert "paused-dir  local: Paused" in out
+            assert "paused-dir  local    Paused" in out
         finally:
             proc.terminate()
             proc.wait(timeout=5)
@@ -674,6 +674,8 @@ def test_three_hosts_different_paths():
                 and (lap_world / "player.dat").is_file()
                 and (lap_world / "player.dat").read_text() == "hjl-pos"
             ))
+            st_out = run(homes["lap"], extra_env={"STGUIADDRESS": f"http://127.0.0.1:{gui_ports['lap']}"})
+            assert "sync " in st_out
         finally:
             for p in procs:
                 if p.poll() is None:

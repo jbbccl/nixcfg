@@ -15,14 +15,14 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 
 应用模块声明共享路径和忽略规则，[host/sync.nix](host/sync.nix) 指定参与主机。系统基于 EasyTier 私网 IP 自动发现并绑定对端（Syncthing 事件流长连接 + NetworkManager 联网与休眠唤醒触发，零轮询；重装换证自动换绑，移出 `hosts` 自动撤权）。Codex 在下次启动时补录同步来的会话。
 
-用 `easync` 查看 EasyTier 连接、对端信任状态与 Syncthing 同步进度。当前 `agy`、`codex`、`dsh`、`minecraft` 均默认为 `direct` 实时同步；如需防双端离线拼接，可在 [host/sync.nix](host/sync.nix) 为对应共享设置 `mode = "zstd"`，再用以下命令手工交接快照：
+用 `eznc` 查看 EasyTier 连接、对端信任状态与 Syncthing 同步进度。当前 `agy`、`codex`、`dsh`、`minecraft` 均默认为 `direct` 实时同步；如需防双端离线拼接，可在 [host/sync.nix](host/sync.nix) 为对应共享设置 `mode = "zstd"`，再用以下命令手工交接快照：
 
 | 操作 | 命令 |
 | --- | --- |
-| 查看快照状态与历史 | `easync list <共享名>` |
-| 在原机发布快照 | `easync push <共享名>` |
-| 在另一台机器接收 | `easync pull <共享名>` |
-| 选定分支或回滚旧版 | `easync pull <共享名> --choose <前缀>` |
+| 查看快照状态与历史 | `eznc list <共享名>` |
+| 在原机发布快照 | `eznc push <共享名>` |
+| 在另一台机器接收 | `eznc pull <共享名>` |
+| 选定分支或回滚旧版 | `eznc pull <共享名> --choose <前缀>` |
 
 [配置共享与快照说明](features/network/sync/README.md)
 

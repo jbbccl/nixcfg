@@ -28,16 +28,16 @@ features.sync.shares.minecraft.path =
 
 无需填写设备 ID 或手动配对。声明共享与 `hosts` 后，`syncthing-autopair` 基于 EasyTier 私网 IP 自动发现并绑定对端（通过 Syncthing 事件流长连接监听对端连入，并由 NetworkManager 联网与休眠唤醒信号触发重检，零轮询）；对端重装换证时自动换绑，移出 `hosts` 时自动撤权。
 
-运行 `easync` 查看 EasyTier 对端、对端信任状态、Syncthing 同步进度（以及启用 `mode = "zstd"` 时的快照状态）；`syncthing browser` 可打开本机管理界面。
+运行 `eznc` 查看 EasyTier 对端、对端信任状态、Syncthing 同步进度（以及启用 `mode = "zstd"` 时的快照状态）；`syncthing browser` 可打开本机管理界面。
 
 ## 快照交接（`mode = "zstd"`）
 
 为共享配置 `mode = "zstd"` 后，改为整包手动交接以防双端离线拼接：
 
-1. 关闭相关应用，在原机运行 `easync push <共享名>`，用 `easync` 确认传输完成。
-2. 在接收端运行 `easync pull <共享名>` 整包替换目录（若本地有未发布改动，输入 `discard` 才会覆盖）。
-3. `easync list <共享名>` 查看历史版本（`*` 为分支顶端）：
-   - **解决离线分叉 / 回滚历史版本**：运行 `easync pull <共享名> --choose <前缀>` 选定任意 `cached` 快照并发布为新顶端。
+1. 关闭相关应用，在原机运行 `eznc push <共享名>`，用 `eznc` 确认传输完成。
+2. 在接收端运行 `eznc pull <共享名>` 整包替换目录（若本地有未发布改动，输入 `discard` 才会覆盖）。
+3. `eznc list <共享名>` 查看历史版本（`*` 为分支顶端）：
+   - **解决离线分叉 / 回滚历史版本**：运行 `eznc pull <共享名> --choose <前缀>` 选定任意 `cached` 快照并发布为新顶端。
    - **查看旧快照**：直接从 `~/.local/share/easync/<共享名>/*.tar.zst` 解压到外部目录即可。
 
 替换目录时，`discard` 也不会授权删除被忽略的应用文件。例如 [HMCL](../../games/hmcl.nix) 忽略的 `session.lock` 若仍在本地，请先确认游戏已关闭，再将锁文件移出目录后重试。
