@@ -15,6 +15,7 @@
   sharePeers = s: lib.filter (n: n != hostName && cfg.peers ? ${n}) (lib.unique s.hosts);
   peers = lib.getAttrs (lib.unique (lib.concatMap sharePeers (builtins.attrValues localShares))) cfg.peers;
   ready = localShares != {};
+  hasPeers = ready && peers != {};
 
   # 路径安全与冲突校验
   folderId = id: s: if s.mode == "zstd" then "easync-${id}" else id;
@@ -124,6 +125,48 @@ in {
         IPAddressAllow = ["localhost"] ++ builtins.attrValues peers;
       };
     };
+    systemd.services.syncthing-autopair = lib.mkIf hasPeers {
+      description = "Syncthing EasyTier auto-pairing watcher";
+      after =
+        ["syncthing.service" "syncthing-init.service"]
+        ++ lib.optional (options ? services.easytier) "easytier-default.service";
+      bindsTo = ["syncthing.service"];
+      wantedBy = ["syncthing.service"];
+      restartTriggers = [easyncConfig];
+      serviceConfig = {
+        User = username;
+        Group = user.group;
+        UMask = "0077";
+        ExecStart = "${easync}/bin/easync _watch";
+        ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
+        Restart = "on-failure";
+        RestartSec = 2;
+        IPAddressDeny = "any";
+        IPAddressAllow = ["localhost"] ++ builtins.attrValues peers;
+      };
+    };
+    systemd.services.syncthing-autopair-resume = lib.mkIf hasPeers {
+      description = "Trigger Syncthing auto-pair check on resume";
+      after = ["suspend.target" "hibernate.target" "hybrid-sleep.target" "suspend-then-hibernate.target"];
+      wantedBy = ["suspend.target" "hibernate.target" "hybrid-sleep.target" "suspend-then-hibernate.target"];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = pkgs.writeShellScript "easync-autopair-resume" ''
+          ${pkgs.systemd}/bin/systemctl reload --no-block syncthing-autopair.service 2>/dev/null || true
+        '';
+      };
+    };
+    networking.networkmanager.dispatcherScripts = lib.mkIf hasPeers [
+      {
+        source = pkgs.writeShellScript "easync-autopair-nm" ''
+          if [ "$2" = "up" ] || [ "$2" = "connectivity-change" ]; then
+            if [ "$1" != "lo" ] && [ "$1" != "easytier0" ]; then
+              ${pkgs.systemd}/bin/systemctl reload --no-block syncthing-autopair.service 2>/dev/null || true
+            fi
+          fi
+        '';
+      }
+    ];
     features = lib.optionalAttrs (options ? features.easytier) {
       easytier.allowedTCPPorts = lib.optional ready 22000;
     };

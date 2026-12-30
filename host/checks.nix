@@ -94,6 +94,25 @@ self: let
   badOverlap = mkSync {features.sync.shares.parent = {path = "Game/Mite"; hosts = ["test" "pc"];};};
   badReserved = mkSync {features.sync.shares.world.path = lib.mkForce ".local/share/easync/foo";};
   badMissingPath = mkSync {features.sync.shares.orphan.hosts = ["test" "pc"];};
+  mkPerHost = name: (self.lib.mkSystem name [
+    self.nixosModules.common
+    ({hostName, ...}: {
+      fileSystems."/" = {device = "/dev/null"; fsType = "ext4";};
+      boot.loader.grub.devices = ["nodev"];
+      features.sync = {
+        enable = true;
+        peers = testPeers;
+        shares.world = {
+          path = {test = "Games/saves/my-world"; pc = "Game/Mite/saves/float copy"; hjl = ".minecraft/saves/world";}.${hostName} or null;
+          hosts = ["test" "pc" "hjl"];
+        };
+      };
+    })
+  ]).config;
+  perHostTest = mkPerHost "test";
+  perHostPc = mkPerHost "pc";
+  perHostHjl = mkPerHost "hjl";
+  perHostOther = mkPerHost "other";
   assertionsPass = c: lib.all (a: a.assertion) c.assertions;
   hasPkg = name: c: lib.any (p: lib.getName p == name) c.home-manager.users.${c.core.user.username}.home.packages;
   iso = self.nixosConfigurations.install-iso;
@@ -122,6 +141,10 @@ in
   assert assertionsPass sync && assertionsPass directWorld && assertionsPass unpaired;
   assert !(assertionsPass collision) && !(assertionsPass badPath);
   assert !(assertionsPass badOverlap) && !(assertionsPass badReserved) && !(assertionsPass badMissingPath);
+  assert assertionsPass perHostTest && perHostTest.features.sync.shares.world.path == "Games/saves/my-world";
+  assert assertionsPass perHostPc && perHostPc.features.sync.shares.world.path == "Game/Mite/saves/float copy";
+  assert assertionsPass perHostHjl && perHostHjl.features.sync.shares.world.path == ".minecraft/saves/world";
+  assert assertionsPass perHostOther && perHostOther.features.sync.shares.world.path == null;
   assert unpaired.services.syncthing.enable && unpaired.systemd.services.syncthing.serviceConfig.IPAddressAllow == ["localhost"];
   assert !empty.services.syncthing.enable && !(empty.networking.firewall.interfaces ? easytier0);
   assert !(unpaired.sops.secrets ? syncthing-key);
@@ -133,6 +156,9 @@ in
   assert !sync.services.syncthing.overrideDevices && !sync.services.syncthing.overrideFolders;
   assert sync.systemd.services.syncthing.serviceConfig.IPAddressAllow == ["localhost" "192.0.2.3" "192.0.2.1"];
   assert lib.hasInfix "easync _configure" sync.systemd.services.syncthing-init.postStart;
+  assert sync.systemd.services ? syncthing-autopair && sync.systemd.services ? syncthing-autopair-resume;
+  assert !(unpaired.systemd.services ? syncthing-autopair);
+  assert sync.networking.networkmanager.dispatcherScripts != [];
   assert sync.services.syncthing.configDir == "/home/e/.local/state/syncthing";
   assert hasPkg "easync" sync && hasPkg "easync" unpaired && !(hasPkg "syncctl" sync);
   assert directWorld.features.sync.shares.world.mode == "direct";
@@ -141,7 +167,7 @@ in
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
   assert builtins.attrNames lap.features.sync.shares == ["agy" "codex" "dsh" "minecraft"];
-  assert lap.features.sync.shares.minecraft.mode == "zstd";
+  assert lap.features.sync.shares.minecraft.mode == "direct";
   assert assertionsPass lapNoCodex && lapNoCodex.features.sync.shares.codex.path == null;
   assert !(lib.elem "lap" lapNoCodex.features.sync.shares.codex.hosts);
   assert legacy.features.go.enable && !legacy.features.rust.enable;

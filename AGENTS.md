@@ -93,7 +93,7 @@ Shared host presets live under `profile/` using `lib.mkDefault`. Profile files a
 
 Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
 
-`daily` defaults `features.sync.enable` to true. Applications may declare default home-relative `path` and `ignorePatterns` of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants `hosts` and picks `mode = "direct"` (default peer-to-peer Syncthing `sendreceive` with 30-day staggered versioning) or `mode = "zstd"` (atomic `.tar.zst` archive handoff under `~/.local/share/easync/<id>` with dirty-local & fork guards and `keep` retention), resolving peer addresses from EasyTier. When sync is enabled and the host has a share, Syncthing starts with its user-managed identity under `~/.local/state/syncthing`. `easync id`, `pair <host>`, and `unpair <host>` inspect or manage trusted peer relationships; `easync` also shows EasyTier and Syncthing status plus `zstd` snapshot actions (`push`, `pull`, `list`).
+`daily` defaults `features.sync.enable` to true. Applications may declare default home-relative `path` and `ignorePatterns` of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants `hosts` and picks `mode = "direct"` (default peer-to-peer Syncthing `sendreceive` with 30-day staggered versioning) or `mode = "zstd"` (atomic `.tar.zst` archive handoff under `~/.local/share/easync/<id>` with dirty-local & fork guards and `keep` retention), resolving peer addresses from EasyTier. When sync is enabled and the host has a share, Syncthing starts with its user-managed identity under `~/.local/state/syncthing`, and `syncthing-autopair` automatically binds/rotates/revokes peers over EasyTier IPs on Syncthing events, NetworkManager link changes, and system resume (no manual pairing or polling). `easync` shows EasyTier, peer trust, and Syncthing status plus `zstd` snapshot actions (`push`, `pull`, `list`).
 
 There are four targets, all x86_64-linux:
 
@@ -189,7 +189,7 @@ To add a host:
 2. Register it in flake.nix nixosConfigurations:
    new-host = mkSystem "new-host" [./host/new-host/configuration.nix];
 3. Keep all host-specific differences under host/<new-host>/
-4. Explicitly grant shared-resource access in `host/sync.nix` and pair participating hosts in both directions with `easync pair <host>` after verifying IDs with `easync id`.
+4. Explicitly grant shared-resource access in `host/sync.nix` (peers auto-pair over EasyTier with no manual ID exchange).
 
 secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}".
 Hosts consuming secrets from another directory must set `secrets.path` (e.g. `./secrets` downstream). The ISO disables `features.apiKeyEnv.enable` and needs no personal secrets directory.
