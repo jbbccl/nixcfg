@@ -10,6 +10,7 @@ in {
   features.sync = {
     shares = {
       agy.hosts = aiHosts "antigravity";
+      agy-annotations.hosts = aiHosts "antigravity";
       codex.hosts = aiHosts "codex";
       dsh.hosts = aiHosts "dsh";
       minecraft.hosts = enabledHosts "hmcl" ["lap" "pc" "hjl"];

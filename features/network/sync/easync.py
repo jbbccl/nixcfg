@@ -173,6 +173,17 @@ def discover_peers(api, peers_to_probe, timeout=2):
     return found
 
 
+def write_stignore(folder_path, patterns):
+    folder_path.mkdir(parents=True, exist_ok=True)
+    text = "\n".join(patterns) + ("\n" if patterns else "")
+    ig = folder_path / ".stignore"
+    if ig.is_file() and ig.read_text() == text:
+        return
+    tmp = folder_path / ".syncthing.stignore.tmp"
+    tmp.write_text(text)
+    tmp.replace(ig)
+
+
 def configure(api, home, cfg, my_id, discovered=None):
     lock_dir = home / ".local/state/easync"
     lock_dir.mkdir(parents=True, exist_ok=True)
@@ -218,14 +229,13 @@ def configure(api, home, cfg, my_id, discovered=None):
             dev.pop("introducedBy", None)
             ip, port = split_peer(peer_addr)
             dev.update(name=host, addresses=[f"tcp://{ip}:{port}"], introducer=False,
-                       autoAcceptFolders=False, allowedNetworks=[f"{ip}/32"])
+                       autoAcceptFolders=False, allowedNetworks=[f"{ip}/32"], paused=False)
             paired[host] = key
             devices.append(dev)
 
         managed = {f for s in cfg["managed"] for f in (s, f"easync-{s}")}
         existing = {f["id"]: f for f in orig_folders}
         folders = [dict(f) for fid, f in existing.items() if fid not in managed]
-        created = False
         for sid, s in cfg["shares"].items():
             archive = s["mode"] == "zstd"
             fid = f"easync-{sid}" if archive else sid
@@ -239,11 +249,14 @@ def configure(api, home, cfg, my_id, discovered=None):
                 },
             }
             folder = dict(existing[fid]) if fid in existing else {"id": fid, "label": fid, "devices": []}
-            if not archive and not folder.get("paused") and (full_reconcile or fid not in existing):
+            if not folder.get("paused"):
+                folder_path = Path(settings["path"])
                 if fid not in existing:
-                    api.call("POST", "/rest/config/folders", {**folder, **settings})
-                    created = True
-                api.call("POST", f"/rest/db/ignores?folder={quote(fid)}", {"ignore": s["ignorePatterns"]})
+                    if not archive:
+                        write_stignore(folder_path, s["ignorePatterns"])
+                    (folder_path / ".stfolder").mkdir(parents=True, exist_ok=True)
+                elif not archive and full_reconcile and (folder_path / ".stfolder").is_dir():
+                    write_stignore(folder_path, s["ignorePatterns"])
             members = {m["deviceID"]: m for m in folder.get("devices") or []}
             allowed = [{"deviceID": my_id}]
             for name in s["hosts"]:
@@ -254,10 +267,30 @@ def configure(api, home, cfg, my_id, discovered=None):
             folder.update(settings, devices=allowed)
             folders.append(folder)
 
-        if created or devices != before_devices or folders != before_folders:
+        if devices != before_devices or folders != before_folders:
             conf.update(devices=devices, folders=folders)
             api.call("PUT", "/rest/config", conf)
         return paired
+
+
+def cmd_reset(args, home, cfg):
+    targets = [args.id] if args.id else list(cfg["shares"])
+    api = SyncthingAPI(home, retries=5)
+    my_id = api.call("GET", "/rest/system/status")["myID"]
+    reset_fids = {f"easync-{k}" if cfg["shares"][k]["mode"] == "zstd" else k for k in targets}
+    lock_dir = home / ".local/state/easync"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    with (lock_dir / ".pair.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        conf = api.call("GET", "/rest/config")
+        conf["folders"] = [f for f in conf.get("folders") or [] if f["id"] not in reset_fids]
+        for d in conf.get("devices") or []:
+            if d["deviceID"] != my_id:
+                d["paused"] = True
+        api.call("PUT", "/rest/config", conf)
+    configure(api, home, cfg, my_id)
+    print(f"已重置: {', '.join(targets)}")
+    return 0
 
 
 def watch(home, cfg, *, delays=(3, 9)):
@@ -600,7 +633,9 @@ def cmd_status(home, cfg):
                         state = "online" if conns.get(did, {}).get("connected") else "offline"
                         need = comp.get("needItems", 0) + comp.get("needDeletes", 0)
                         name = devs.get(did, did[:7])
-                        if need == 0 and comp.get("needBytes", 0) == 0:
+                        if state == "online" and comp.get("remoteState") == "unknown":
+                            detail = "syncing index (remote unknown)"
+                        elif need == 0 and comp.get("needBytes", 0) == 0:
                             detail = "Up to Date (100%)"
                         else:
                             detail = f"{comp.get('completion', 0.0):.1f}% ({fmt_bytes(comp.get('needBytes', 0))}, {need} items pending)"
@@ -735,6 +770,8 @@ def main():
     sub.add_parser("status")
     sub.add_parser("_configure")
     sub.add_parser("_watch")
+    p = sub.add_parser("reset", help="重置本机目录索引并重连对端")
+    p.add_argument("id", nargs="?")
     for name, desc in (("push", "发布快照"), ("pull", "接收或回滚快照"), ("list", "列出快照")):
         p = sub.add_parser(name, help=desc)
         p.add_argument("id", nargs="?")
@@ -758,6 +795,17 @@ def main():
             print(f"Syncthing: {exc}", file=sys.stderr)
             return 1
         return 0
+    if args.cmd == "reset":
+        if not cfg["shares"]:
+            print("本机没有启用的同步资源", file=sys.stderr)
+            return 1
+        if args.id is not None and args.id not in cfg["shares"]:
+            parser.error(f"未知同步资源: {args.id} (可选: {', '.join(cfg['shares'])})")
+        try:
+            return cmd_reset(args, home, cfg)
+        except (OSError, ValueError, EOFError, ET.ParseError, http.client.HTTPException) as exc:
+            print(f"Syncthing: {exc}", file=sys.stderr)
+            return 1
 
     zstd_shares = {k: s for k, s in cfg["shares"].items() if s["mode"] == "zstd"}
     if not zstd_shares:

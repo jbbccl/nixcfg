@@ -178,12 +178,6 @@ def test_local_pairing():
                 return {"connections": deepcopy(conns)}
             if path.startswith("/rest/svc/deviceid?id="):
                 return {"id": raw_map[path.split("=", 1)[1]]}
-            if path == "/rest/config/folders":
-                assert method == "POST" and data["id"] == "codex" and not data["devices"]
-                return
-            if path.startswith("/rest/db/ignores?folder="):
-                assert data == {"ignore": ["*.lock"]}
-                return
             assert path == "/rest/config" and method in ("GET", "PUT")
             if method == "GET":
                 return deepcopy(conf)
@@ -196,11 +190,13 @@ def test_local_pairing():
             return next(f["devices"] for f in conf["folders"] if f["id"] == fid)
 
         with patch.object(easync.ssl, "get_server_certificate", side_effect=fake_cert):
-            # 1. 初始清理 legacy introducedBy 并保留非托管目录
+            # 1. 初始清理 legacy introducedBy 并保留非托管目录，落盘 .stignore + .stfolder 后单次 PUT
             easync.configure(api, home, cfg, "lap")
             assert conf["devices"] == [{"deviceID": "lap"}]
             assert {f["id"] for f in conf["folders"]} == {"personal", "codex", "easync-world"}
             assert members("codex") == [{"deviceID": "lap"}]
+            assert (home / ".codex/.stignore").read_text() == "*.lock\n"
+            assert (home / ".codex/.stfolder").is_dir()
             assert puts == 1
 
             # 2. 对端上线自动配对（hjl 仍离线）
@@ -696,6 +692,111 @@ def test_three_hosts_different_paths():
         assert (hjl_world / "level.dat").read_text() == "zstd-v2"
 
 
+def test_reset_recovers_marker_and_resyncs():
+    def wait_until(pred, timeout=20.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if pred():
+                return
+            time.sleep(0.1)
+        raise AssertionError("timed out waiting for sync")
+
+    with TemporaryDirectory() as tmp:
+        hosts = ("pc", "lap")
+        ips = {"pc": "127.0.0.1", "lap": "127.0.0.2"}
+        homes = {name: Path(tmp) / name for name in hosts}
+        sync_ports = {name: free_port(ips[name]) for name in hosts}
+        gui_ports = {name: free_port() for name in hosts}
+        envs = {name: {"STGUIADDRESS": f"http://127.0.0.1:{gui_ports[name]}"} for name in hosts}
+        procs = []
+        try:
+            for name, home in homes.items():
+                home.mkdir()
+                stub_et(home, ok=True)
+                st_dir = home / ".local/state/syncthing"
+                generate_device(st_dir, listen_port=sync_ports[name], listen_ip=ips[name])
+                other = "lap" if name == "pc" else "pc"
+                write_cfg(home, host=name, peers={other: f"{ips[other]}:{sync_ports[other]}"}, shares={
+                    "minecraft": {
+                        "mode": "direct",
+                        "path": "world",
+                        "hosts": list(hosts),
+                        "ignorePatterns": ["session.lock"],
+                        "keep": 3,
+                    }
+                })
+                procs.append(subprocess.Popen(
+                    ["syncthing", "serve", f"--home={st_dir}", "--no-browser",
+                     f"--gui-address=127.0.0.1:{gui_ports[name]}"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    env={**os.environ, "PATH": TOOL_PATH},
+                ))
+
+            for name, home in homes.items():
+                api = easync.SyncthingAPI(home, retries=40)
+                api.gui_addr = envs[name]["STGUIADDRESS"]
+                api.call("GET", "/rest/system/status")
+
+            pc_world = homes["pc"] / "world"
+            lap_world = homes["lap"] / "world"
+            pc_world.mkdir(parents=True)
+            (pc_world / "level.dat").write_text("seed-pc")
+            (pc_world / "region.mca").write_text("chunks-pc")
+
+            for name, home in homes.items():
+                run(home, "_configure", extra_env=envs[name])
+
+            wait_until(lambda: (
+                (lap_world / "level.dat").is_file()
+                and (lap_world / "region.mca").is_file()
+                and "Up to Date" in run(homes["lap"], extra_env=envs["lap"])
+            ))
+
+            # 1. 误删目录后解压备份但缺失 .stfolder -> ERROR -> eznc reset minecraft 恢复且备份文件完好
+            shutil.rmtree(lap_world)
+            lap_world.mkdir()
+            (lap_world / "backup.dat").write_text("restored-backup")
+            run(homes["lap"], "_configure", extra_env=envs["lap"])
+            assert not (lap_world / ".stfolder").exists()
+            err_out = run(homes["lap"], extra_env=envs["lap"])
+            assert "ERROR" in err_out
+
+            reset_out = run(homes["lap"], "reset", "minecraft", extra_env=envs["lap"])
+            assert "已重置: minecraft" in reset_out
+            assert (lap_world / ".stfolder").is_dir()
+            assert (lap_world / ".stignore").read_text() == "session.lock\n"
+            assert (lap_world / "backup.dat").read_text() == "restored-backup"
+            wait_until(lambda: (
+                "ERROR" not in (out := run(homes["lap"], extra_env=envs["lap"]))
+                and "Up to Date" in out
+                and (pc_world / "backup.dat").is_file()
+                and (pc_world / "backup.dat").read_text() == "restored-backup"
+            ))
+
+            # 2. 清空本机目录后 eznc reset minecraft -> pc 文件不被删除，且 lap 重连拉回全部文件
+            shutil.rmtree(lap_world)
+            reset_out = run(homes["lap"], "reset", "minecraft", extra_env=envs["lap"])
+            assert "已重置: minecraft" in reset_out
+            wait_until(lambda: (
+                (lap_world / "level.dat").is_file()
+                and (lap_world / "level.dat").read_text() == "seed-pc"
+                and (lap_world / "region.mca").is_file()
+                and (lap_world / "region.mca").read_text() == "chunks-pc"
+                and (lap_world / "backup.dat").is_file()
+                and (lap_world / "backup.dat").read_text() == "restored-backup"
+            ))
+            assert (pc_world / "level.dat").read_text() == "seed-pc"
+            assert (pc_world / "region.mca").read_text() == "chunks-pc"
+            assert (pc_world / "backup.dat").read_text() == "restored-backup"
+
+            run(homes["lap"], "reset", "missing", fail=True, extra_env=envs["lap"])
+        finally:
+            for p in procs:
+                if p.poll() is None:
+                    p.terminate()
+                    p.wait(timeout=15)
+
+
 if __name__ == "__main__":
     test_standby_status()
     test_local_pairing()
@@ -704,4 +805,5 @@ if __name__ == "__main__":
     test_live_status()
     test_live_watch_events_and_sigusr1()
     test_three_hosts_different_paths()
+    test_reset_recovers_marker_and_resyncs()
     print("test_easync.py OK")

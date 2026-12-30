@@ -24,6 +24,8 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 | 在另一台机器接收 | `eznc pull <共享名>` |
 | 选定分支或回滚旧版 | `eznc pull <共享名> --choose <前缀>` |
 
+手工删除或替换同步目录（触发 `folder marker missing`）或需清空本机重拉时，运行 `eznc reset [共享名]` 重置本机索引、补齐 `.stfolder`/`.stignore` 并重连对端（不向对端广播删除）。
+
 [配置共享与快照说明](features/network/sync/README.md)
 
 ## 在下游 Flake 中使用

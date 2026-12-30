@@ -158,7 +158,8 @@ in
   assert unpaired.services.syncthing.enable && unpaired.systemd.services.syncthing.serviceConfig.IPAddressAllow == ["localhost"];
   assert !empty.services.syncthing.enable && !(empty.networking.firewall.interfaces ? easytier0);
   assert !(unpaired.sops.secrets ? syncthing-key);
-  assert sync.features.sync.shares.agy.path == ".gemini/antigravity-cli/conversations" && sync.features.sync.shares.agy.mode == "direct";
+  assert sync.features.sync.shares.agy.path == ".gemini/antigravity-cli/conversations" && sync.features.sync.shares.agy.mode == "direct" && lib.elem "*-shm" sync.features.sync.shares.agy.ignorePatterns;
+  assert sync.features.sync.shares.agy-annotations.path == ".gemini/antigravity-cli/annotations" && sync.features.sync.shares.agy-annotations.mode == "direct";
   assert sync.features.sync.shares.codex.path == ".codex/sessions" && sync.features.sync.shares.codex.mode == "direct";
   assert hasPkg "codex-wrapped" offline && !(offline.sops.secrets ? api-key-env);
   assert sync.features.sync.shares.dsh.path == ".dsh/sessions" && sync.features.sync.shares.dsh.hosts == [];
@@ -178,7 +179,7 @@ in
   assert lap.features.sync.peers == {hjl = "10.144.144.3"; pc = "10.144.144.1";};
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
-  assert builtins.attrNames lap.features.sync.shares == ["agy" "codex" "dsh" "minecraft"];
+  assert builtins.attrNames lap.features.sync.shares == ["agy" "agy-annotations" "codex" "dsh" "minecraft"];
   assert lap.features.sync.shares.minecraft.mode == "direct";
   assert lap.features.sync.shares.minecraft.path == "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
   assert lap.features.sync.shares.minecraft.ignorePatterns == ["session.lock"];

@@ -46,9 +46,15 @@ in {
 
   config = lib.mkIf cfg.enable {
     features = lib.optionalAttrs (options ? features.sync) {
-      sync.shares.agy = {
-        path = lib.mkDefault ".gemini/antigravity-cli/conversations";
-        ignorePatterns = lib.mkDefault ["*.lock" "*.tmp"];
+      sync.shares = {
+        agy = {
+          path = lib.mkDefault ".gemini/antigravity-cli/conversations";
+          ignorePatterns = lib.mkDefault ["*.lock" "*.tmp" "*-shm"];
+        };
+        agy-annotations = {
+          path = lib.mkDefault ".gemini/antigravity-cli/annotations";
+          ignorePatterns = lib.mkDefault ["*.lock" "*.tmp"];
+        };
       };
     };
 

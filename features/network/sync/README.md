@@ -6,7 +6,7 @@
 
 | 资源 | 参与主机 | 模式 |
 | --- | --- | --- |
-| `agy`、`codex`、`dsh` | 启用了相应应用的 `lap`、`pc` | `direct`：实时直连同步，保留 30 天阶梯历史 |
+| `agy`、`agy-annotations`、`codex`、`dsh` | 启用了相应应用的 `lap`、`pc` | `direct`：实时直连同步，保留 30 天阶梯历史 |
 | `minecraft` | 启用了 HMCL 的 `lap`、`pc`、`hjl` | `direct`：实时直连同步（需防双端离线拼接时可设为 `zstd`） |
 
 若各主机目录路径不同，可在 [host/sync.nix](../../../host/sync.nix) 按 `${hostName}` 映射（或在单机 `host/<主机>/configuration.nix` 覆盖 `features.sync.shares.<共享名>.path`）：
@@ -29,6 +29,8 @@ features.sync.shares.minecraft.path =
 无需填写设备 ID 或手动配对。声明共享与 `hosts` 后，`syncthing-autopair` 基于 EasyTier 私网 IP 自动发现并绑定对端（通过 Syncthing 事件流长连接监听对端连入，并由 NetworkManager 联网与休眠唤醒信号触发重检，零轮询）；对端重装换证时自动换绑，移出 `hosts` 时自动撤权。
 
 运行 `eznc` 查看 EasyTier 对端、对端信任状态、Syncthing 同步进度（以及启用 `mode = "zstd"` 时的快照状态）；`syncthing browser` 可打开本机管理界面。
+
+手工删除/替换同步目录（触发 `folder marker missing`）或需清空本机从对端重拉时，运行 `eznc reset [共享名]` 重置本机目录索引、补齐 `.stfolder`/`.stignore` 并重连对端（不向对端广播删除）。
 
 ## 快照交接（`mode = "zstd"`）
 
