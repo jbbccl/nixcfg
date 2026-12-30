@@ -141,9 +141,6 @@ in {
     };
     systemd.services.syncthing-init = lib.mkIf ready {
       postStart = "${easync}/bin/easync _configure";
-      # Updating listen addresses can restart Syncthing during initialization.
-      serviceConfig.Restart = "on-failure";
-      serviceConfig.RestartSec = 1;
     };
     systemd.services.syncthing = lib.mkIf ready {
       serviceConfig = {

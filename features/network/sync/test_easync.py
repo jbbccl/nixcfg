@@ -162,22 +162,28 @@ def test_local_pairing():
         assert {m["deviceID"] for m in members("codex")} == {"lap", peer_id}
         with TestCase().assertRaises(ValueError):
             easync.configure(api.return_value, cfg, "lap", "pc", "changed")
-        conf["devices"].append({
+        # Introduced device appearing BEFORE introducer in conf["devices"] + EasyTier IP update
+        conf["devices"].insert(1, {
             "name": "hjl", "deviceID": "third", "introducedBy": peer_id, "addresses": ["dynamic"],
         })
+        cfg["peers"]["pc"]["address"] = "192.0.2.10"
         for fid in cfg["folders"]:
             members(fid).append({"deviceID": "third", "introducedBy": peer_id})
         command("_configure")
-        assert conf["devices"][-1]["addresses"] == ["tcp://192.0.2.3:22000"]
+        pcs = [d for d in conf["devices"] if d["deviceID"] == peer_id]
+        hjls = [d for d in conf["devices"] if d["deviceID"] == "third"]
+        assert pcs[0]["addresses"] == ["tcp://192.0.2.10:22000"]
+        assert hjls[0]["addresses"] == ["tcp://192.0.2.3:22000"]
         assert members("easync-world")[-1] == {"deviceID": "third", "introducedBy": peer_id}
         assert {m["deviceID"] for m in members("codex")} == {"lap", peer_id}
         cfg["peers"]["pc"]["introducer"] = False
         command("_configure")
-        assert not conf["devices"][1]["introducer"]
+        assert not [d for d in conf["devices"] if d["deviceID"] == peer_id][0]["introducer"]
+        assert all(d["deviceID"] != "third" for d in conf["devices"])
         with patch("builtins.input", return_value="y"):
             command("unpair", "pc")
         assert members("codex") == [{"deviceID": "lap"}]
-        assert all(d["deviceID"] != peer_id for d in conf["devices"])
+        assert conf["devices"] == [{"deviceID": "lap"}]
 
 
 def test_live_status():
@@ -320,6 +326,9 @@ def test_zstd_handoff_dirty_fork_gc_restore():
         w_pc = pc / "Game/world"
         (w_lap / "DIM-1").mkdir(parents=True)
         (w_lap / ".stfolder").mkdir()
+        (w_lap / ".stfolder/syncthing-folder-marker.txt").write_text("marker")
+        (w_pc / ".stfolder").mkdir(parents=True)
+        (w_pc / ".stfolder/syncthing-folder-marker.txt").write_text("marker")
         (w_lap / "level.dat").write_text("v1")
         (w_lap / "session.lock").write_text("active-lock")
 

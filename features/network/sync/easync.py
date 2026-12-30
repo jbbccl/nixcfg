@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -57,9 +58,13 @@ class UnixHTTPConnection(http.client.HTTPConnection):
 
 
 class SyncthingAPI:
-    def __init__(self, home):
+    def __init__(self, home, *, retries=1):
         self.conf_dir = Path(os.environ.get("STCONFDIR") or (home / ".local/state/syncthing"))
         self.gui_addr = os.environ.get("STGUIADDRESS", "http://127.0.0.1:8384")
+        self.retries = retries
+        self.api_key = None
+
+    def _load_key(self):
         xml_file = self.conf_dir / "config.xml"
         require(xml_file.is_file(), f"服务未运行 ({xml_file} 不存在)")
         elem = ET.parse(xml_file).find("./gui/apikey")
@@ -67,25 +72,34 @@ class SyncthingAPI:
         self.api_key = elem.text
 
     def call(self, method, path, payload=None, timeout=5):
-        if self.gui_addr.startswith("unix://"):
-            conn = UnixHTTPConnection(self.gui_addr.removeprefix("unix://"), timeout=timeout)
-            url_path = path
-        else:
-            u = urllib.parse.urlsplit(self.gui_addr)
-            require(u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1", "::1"),
-                    "Syncthing API 仅允许本机地址或 Unix 套接字")
-            conn = http.client.HTTPConnection(u.hostname, u.port or 8384, timeout=timeout)
-            url_path = u.path.rstrip("/") + path
-        try:
-            data = json.dumps(payload).encode() if payload is not None else None
-            conn.request(method, url_path, body=data,
-                         headers={"X-API-Key": self.api_key, "Content-Type": "application/json"})
-            resp = conn.getresponse()
-            body = resp.read()
-        finally:
-            conn.close()
-        require(200 <= resp.status < 300, f"Syncthing HTTP {resp.status}: {path}")
-        return json.loads(body) if body else None
+        for attempt in range(self.retries):
+            try:
+                if not self.api_key:
+                    self._load_key()
+                if self.gui_addr.startswith("unix://"):
+                    conn = UnixHTTPConnection(self.gui_addr.removeprefix("unix://"), timeout=timeout)
+                    url_path = path
+                else:
+                    u = urllib.parse.urlsplit(self.gui_addr)
+                    require(u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1", "::1"),
+                            "Syncthing API 仅允许本机地址或 Unix 套接字")
+                    conn = http.client.HTTPConnection(u.hostname, u.port or 8384, timeout=timeout)
+                    url_path = u.path.rstrip("/") + path
+                try:
+                    data = json.dumps(payload).encode() if payload is not None else None
+                    conn.request(method, url_path, body=data,
+                                 headers={"X-API-Key": self.api_key, "Content-Type": "application/json"})
+                    resp = conn.getresponse()
+                    body = resp.read()
+                finally:
+                    conn.close()
+                require(200 <= resp.status < 300, f"Syncthing HTTP {resp.status}: {path}")
+                return json.loads(body) if body else None
+            except (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError):
+                if attempt + 1 >= self.retries:
+                    raise
+                self.api_key = None
+                time.sleep(0.25)
 
 
 def discover_id(api, address):
@@ -101,10 +115,13 @@ def discover_id(api, address):
 def paired_devices(devices, peers, my_id, host, pair_id):
     addresses = {name: f"tcp://{p['address']}:22000" for name, p in peers.items()}
     if host:
-        old = [key for key, d in devices.items() if key != my_id and d["name"] == host]
+        old = [key for key, d in devices.items() if key != my_id and d.get("name") == host]
         if pair_id:
             require(pair_id != my_id, "不能与本机配对")
-            require(not old or old == [pair_id], f"{host} 的身份已改变，请先核实并取消旧配对")
+            direct_old = [key for key in old if not devices[key].get("introducedBy")]
+            require(not direct_old or direct_old == [pair_id], f"{host} 的身份已改变，请先核实并取消旧配对")
+            for stale in set(old) - {pair_id}:
+                del devices[stale]
             require(pair_id not in devices or pair_id in old, "该设备已绑定其他主机")
             devices.setdefault(pair_id, {"deviceID": pair_id}).update(
                 name=host, addresses=[addresses[host]], introducedBy="")
@@ -113,18 +130,36 @@ def paired_devices(devices, peers, my_id, host, pair_id):
             del devices[old[0]]
 
     paired = {}
-    for key, device in devices.items():
-        if key == my_id:
+    introducers = set()
+    for key, device in list(devices.items()):
+        if key == my_id or device.get("introducedBy"):
             continue
-        name = device["name"]
+        name = device.get("name")
         peer = peers.get(name)
-        device["introducer"] = False
-        source = device.get("introducedBy")
-        if not peer or (not source and addresses[name] not in device["addresses"]):
+        if not peer:
+            device["introducer"] = False
             continue
         require(name not in paired, f"{name} 存在多个设备 ID，请在 Syncthing 中核对")
         paired[name] = key
-        device.update(introducer=peer["introducer"] and not source,
+        is_intro = bool(peer["introducer"])
+        if is_intro:
+            introducers.add(key)
+        device.update(addresses=[addresses[name]], introducer=is_intro,
+                      autoAcceptFolders=False, allowedNetworks=[peer["address"] + "/32"])
+
+    for key, device in list(devices.items()):
+        source = device.get("introducedBy")
+        if key == my_id or not source:
+            continue
+        name = device.get("name")
+        peer = peers.get(name)
+        if not peer or source not in introducers:
+            if name in peers or source not in devices or not devices[source].get("introducer"):
+                del devices[key]
+            continue
+        require(name not in paired, f"{name} 存在多个设备 ID，请在 Syncthing 中核对")
+        paired[name] = key
+        device.update(addresses=[addresses[name]], introducer=False,
                       autoAcceptFolders=False, allowedNetworks=[peer["address"] + "/32"])
     return paired
 
@@ -145,7 +180,8 @@ def configure(api, cfg, my_id, host=None, pair_id=None):
             # Install ignores before sharing a newly added directory with existing peers.
             if fid not in existing:
                 api.call("POST", "/rest/config/folders", {**folder, **settings})
-            api.call("POST", f"/rest/db/ignores?folder={fid}", {"ignore": ignores})
+            q_fid = urllib.parse.quote(fid, safe="")
+            api.call("POST", f"/rest/db/ignores?folder={q_fid}", {"ignore": ignores})
         allowed = [{"deviceID": my_id}]
         for name in hosts:
             key = paired.get(name)
@@ -157,7 +193,6 @@ def configure(api, cfg, my_id, host=None, pair_id=None):
                 # Accept only the specific share granted by the configured introducer.
                 if not devices.get(source, {}).get("introducer") or member.get("introducedBy") != source:
                     continue
-                devices[key]["addresses"] = [f"tcp://{cfg['peers'][name]['address']}:22000"]
             elif key == pair_id:
                 member.pop("introducedBy", None)
             allowed.append(member)
@@ -169,7 +204,7 @@ def configure(api, cfg, my_id, host=None, pair_id=None):
 
 def cmd_device(args, home, cfg):
     require(cfg["ready"], "本机没有启用的同步资源")
-    api = SyncthingAPI(home)
+    api = SyncthingAPI(home, retries=40 if args.cmd == "_configure" else 1)
     my_id = api.call("GET", "/rest/system/status")["myID"]
     if args.cmd == "id":
         print(my_id)
@@ -230,9 +265,9 @@ def scan_tree(root, patterns, *, replacing=False):
             if is_ignored(rel, patterns):
                 if replacing:
                     mode = p.lstat().st_mode
-                    if p.name == "session.lock" and stat.S_ISREG(mode):
+                    if (p.name == "session.lock" and stat.S_ISREG(mode)) or p.name == ".stfolder":
                         continue
-                    if p.name in AUTO_IGNORE and stat.S_ISDIR(mode) and not any(p.iterdir()):
+                    if p.name == ".stversions" and stat.S_ISDIR(mode) and not any(p.iterdir()):
                         continue
                     raise ValueError(f"拒绝删除忽略项，请先移出目录: {p}")
                 continue
@@ -465,7 +500,7 @@ def cmd_status(home, cfg):
         for ident, s in zstd_shares.items():
             try:
                 store, _, cur, records, heads = snapshot_state(home, ident)
-                live_tree, _ = scan_tree(home / s["path"], s["ignorePatterns"])
+                live_tree, entries = scan_tree(home / s["path"], s["ignorePatterns"])
                 base_tree = records[cur]["tree"] if cur else None
                 flags = []
                 if len(heads) > 1:
@@ -475,7 +510,7 @@ def cmd_status(home, cfg):
                     flags.append(f"待拉取 pull ({h[:12]} from {records[h]['host']})")
                 if live_tree is None:
                     flags.append("工作目录不存在")
-                elif live_tree != base_tree:
+                elif (entries or base_tree is not None) and live_tree != base_tree:
                     flags.append("本地已修改 modified")
                 if cur in heads and not archive_intact(store, records[cur]["archive"]):
                     flags.append("当前快照包缺失或损坏")
@@ -582,10 +617,8 @@ def run_zstd_op(args, home, cfg, ident, share):
         print(f"{ident} exported {chosen[:12]} -> {target}")
         return
 
-    if args.cmd == "restore":
-        print(f"{ident}: 将恢复 {chosen[:12]} 并发布为新版本")
-    live_tree, _ = scan_tree(root, patterns)
-    if live_tree is not None and live_tree != base_tree and live_tree != rec["tree"]:
+    live_tree, entries = scan_tree(root, patterns)
+    if live_tree is not None and (entries or base_tree is not None) and live_tree != base_tree and live_tree != rec["tree"]:
         confirm_discard(ident, rec, args.discard_local)
     if live_tree != rec["tree"]:
         install_zstd(zst, rec["tree"], root, patterns, live_tree)
