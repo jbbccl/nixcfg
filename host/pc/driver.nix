@@ -10,7 +10,7 @@
   hardware.graphics.extraPackages = with pkgs; [
     rocmPackages.clr
     rocmPackages.clr.icd # AMD OpenCL (Navi 24 / RX 6500 XT)
-    pocl # CPU OpenCL 兜底
+    (lib.lowPrio pocl) # CPU OpenCL 兜底，重复的 CL 头文件优先用 CLR 的
   ];
   programs.nix-ld.libraries = with pkgs; [
     libdrm
