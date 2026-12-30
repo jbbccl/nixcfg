@@ -7,7 +7,16 @@
   ...
 }: let
   cfg = config.features.codex;
-  codexWrapped = import ../wrap.nix {inherit config pkgs;} "codex" pkgs.codex "codex";
+  codexWrapped = import ../wrap.nix {
+    inherit config pkgs;
+    preRun = ''
+      sessions="''${CODEX_HOME:-$HOME/.codex}/sessions"
+      if [ -d "$sessions" ]; then
+        ${pkgs.coreutils}/bin/timeout 10s ${lib.getExe pkgs.python3} ${./index_sessions.py} ${pkgs.codex}/bin/codex "$sessions" ||
+          echo "Codex 会话索引补录失败，下次启动时重试" >&2
+      fi
+    '';
+  } "codex" pkgs.codex "codex";
 in {
   options.features.codex.enable = lib.mkEnableOption "OpenAI Codex CLI";
 

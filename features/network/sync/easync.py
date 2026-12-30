@@ -367,7 +367,7 @@ def scan_tree(root, patterns, *, replacing=False):
             mode = p.lstat().st_mode
             if is_ignored(rel, patterns):
                 if replacing:
-                    if (p.name == "session.lock" and stat.S_ISREG(mode)) or p.name == ".stfolder":
+                    if p.name == ".stfolder":
                         continue
                     if p.name == ".stversions" and stat.S_ISDIR(mode) and not any(p.iterdir()):
                         continue
@@ -637,7 +637,7 @@ def run_zstd_op(args, home, cfg, ident, share):
         with tempfile.TemporaryDirectory(dir=store.parent) as tmp:
             staged_tar = Path(tmp) / "pack.tar.zst"
             pack_zstd(root, entries, staged_tar)
-            require(scan_tree(root, patterns)[0] == tree_hash, "打包期间目录仍在变化，请先退出游戏后重试")
+            require(scan_tree(root, patterns)[0] == tree_hash, "打包期间目录仍在变化，请先退出应用后重试")
             archive_hash = sha256_file(staged_tar)
             staged_tar.replace(store / f"{archive_hash}.tar.zst")
         if tree_hash == base_tree and archive_hash == records[cur]["archive"]:
@@ -652,7 +652,7 @@ def run_zstd_op(args, home, cfg, ident, share):
     require(heads, "尚无可用快照")
     prefix = args.choose
     if prefix is None and len(heads) > 1:
-        print(f"{ident}: 检测到双端离线分叉，请选择要保留的完整存档快照：")
+        print(f"{ident}: 检测到双端离线分叉，请选择要保留的完整快照：")
         for i, h in enumerate(heads, 1):
             print(f"  [{i}] {h[:12]}  {records[h]['host']}  {records[h]['time']}")
         sel = input("输入序号或版本前缀（回车取消）: ").strip()
@@ -673,7 +673,7 @@ def run_zstd_op(args, home, cfg, ident, share):
     live_tree, entries = scan_tree(root, patterns)
     if live_tree is not None and (entries or base_tree is not None) and live_tree not in (base_tree, rec["tree"]):
         if not args.discard_local:
-            print(f"{ident}: 检测到本地存档有未提交改动（可能误开过旧档）\n  目标快照: {rec['host']}  {rec['time']}")
+            print(f"{ident}: 检测到本地目录有未提交改动\n  目标快照: {rec['host']}  {rec['time']}")
             require(input("输入 discard 丢弃本地未提交改动并替换为该快照（其他输入取消）: ").strip() == "discard",
                     "已取消，保留本地未提交改动")
     if live_tree != rec["tree"]:

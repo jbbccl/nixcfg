@@ -1,8 +1,13 @@
 {
   config,
   pkgs,
-}: name: pkg: binary:
-if !config.features.apiKeyEnv.enable
+  preRun ? "",
+}: name: pkg: binary: let
+  setup = preRun + pkgs.lib.optionalString config.features.apiKeyEnv.enable ''
+    if [ -r ${config.sops.secrets.api-key-env.path} ]; then set -a; . ${config.sops.secrets.api-key-env.path}; set +a; fi
+  '';
+in
+if setup == ""
 then pkg
 else
   pkgs.symlinkJoin {
@@ -10,8 +15,7 @@ else
     paths = [pkg];
     nativeBuildInputs = [pkgs.makeWrapper];
     postBuild = ''
-      wrapProgram $out/bin/${binary} \
-        --run 'if [ -r ${config.sops.secrets.api-key-env.path} ]; then set -a; . ${config.sops.secrets.api-key-env.path}; set +a; fi'
+      wrapProgram $out/bin/${binary} --run ${pkgs.lib.escapeShellArg setup}
     '';
     meta = pkg.meta or {};
   }

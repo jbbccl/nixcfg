@@ -16,6 +16,7 @@
   peers = lib.getAttrs (lib.unique (lib.concatMap sharePeers (builtins.attrValues localShares))) cfg.peers;
   ready = localShares != {};
   hasPeers = ready && peers != {};
+  etDevice = config.services.easytier.instances.default.extraSettings.flags.dev_name or "";
 
   # 路径安全与冲突校验
   folderId = id: s: if s.mode == "zstd" then "easync-${id}" else id;
@@ -34,7 +35,7 @@
       hosts = sharePeers s;
     }) localShares;
   });
-  easync = pkgs.writeShellScriptBin "easync" ''
+  easync = pkgs.writeShellScriptBin "eznc" ''
     export PATH=${lib.makeBinPath [pkgs.coreutils pkgs.easytier]}
     exec ${lib.getExe pkgs.python3} ${./easync.py} ${easyncConfig} "$@"
   '';
@@ -160,7 +161,7 @@ in {
       {
         source = pkgs.writeShellScript "easync-autopair-nm" ''
           if [ "$2" = "up" ] || [ "$2" = "connectivity-change" ]; then
-            if [ "$1" != "lo" ] && [ "$1" != "easytier0" ]; then
+            if [ "$1" != "lo" ] && [ "$1" != ${lib.escapeShellArg etDevice} ]; then
               ${pkgs.systemd}/bin/systemctl reload --no-block syncthing-autopair.service 2>/dev/null || true
             fi
           fi

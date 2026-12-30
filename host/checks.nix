@@ -49,7 +49,12 @@ self: let
       features.vnc.enable = true;
     }
   ];
-  offline = evaluate [{features.hmcl.enable = true; features.vnc.enable = true;}];
+  offline = evaluate [{
+    features.hmcl.enable = true;
+    features.vnc.enable = true;
+    features.codex.enable = true;
+    features.apiKeyEnv.enable = false;
+  }];
   testPeers = {
     pc = "192.0.2.1";
     hjl = "192.0.2.3";
@@ -117,7 +122,12 @@ self: let
   hasPkg = name: c: lib.any (p: lib.getName p == name) c.home-manager.users.${c.core.user.username}.home.packages;
   iso = self.nixosConfigurations.install-iso;
   lap = self.nixosConfigurations.lap.config;
-  lapNoCodex = (self.nixosConfigurations.lap.extendModules {modules = [{features.codex.enable = lib.mkForce false;}];}).config;
+  lapNoApps = (self.nixosConfigurations.lap.extendModules {
+    modules = [{
+      features.codex.enable = lib.mkForce false;
+      features.hmcl.enable = lib.mkForce false;
+    }];
+  }).config;
   inherit (iso.pkgs) lib;
   report = import ./matrix.nix {
     root = self.outPath;
@@ -150,6 +160,7 @@ in
   assert !(unpaired.sops.secrets ? syncthing-key);
   assert sync.features.sync.shares.agy.path == ".gemini/antigravity-cli/conversations" && sync.features.sync.shares.agy.mode == "direct";
   assert sync.features.sync.shares.codex.path == ".codex/sessions" && sync.features.sync.shares.codex.mode == "direct";
+  assert hasPkg "codex-wrapped" offline && !(offline.sops.secrets ? api-key-env);
   assert sync.features.sync.shares.dsh.path == ".dsh/sessions" && sync.features.sync.shares.dsh.hosts == [];
   assert sync.services.syncthing.enable;
   assert sync.services.syncthing.cert == null && sync.services.syncthing.key == null;
@@ -168,8 +179,13 @@ in
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
   assert builtins.attrNames lap.features.sync.shares == ["agy" "codex" "dsh" "minecraft"];
   assert lap.features.sync.shares.minecraft.mode == "direct";
-  assert assertionsPass lapNoCodex && lapNoCodex.features.sync.shares.codex.path == null;
-  assert !(lib.elem "lap" lapNoCodex.features.sync.shares.codex.hosts);
+  assert lap.features.sync.shares.minecraft.path == "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
+  assert lap.features.sync.shares.minecraft.ignorePatterns == ["session.lock"];
+  assert lap.features.sync.shares.minecraft.hosts == ["lap" "pc" "hjl"];
+  assert assertionsPass lapNoApps && lib.all (id:
+    lapNoApps.features.sync.shares.${id}.path == null
+    && !(lib.elem "lap" lapNoApps.features.sync.shares.${id}.hosts)
+  ) ["codex" "minecraft"];
   assert legacy.features.go.enable && !legacy.features.rust.enable;
   assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
   assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave-origin";

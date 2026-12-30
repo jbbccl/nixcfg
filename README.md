@@ -13,7 +13,7 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 
 ## 同步
 
-无需填写设备 ID 或手动配对。在 [host/sync.nix](host/sync.nix) 声明共享与参与主机后，系统基于 EasyTier 私网 IP 自动发现并绑定对端（Syncthing 事件流长连接 + NetworkManager 联网与休眠唤醒触发，零轮询；重装换证自动换绑，移出 `hosts` 自动撤权）。
+应用模块声明共享路径和忽略规则，[host/sync.nix](host/sync.nix) 指定参与主机。系统基于 EasyTier 私网 IP 自动发现并绑定对端（Syncthing 事件流长连接 + NetworkManager 联网与休眠唤醒触发，零轮询；重装换证自动换绑，移出 `hosts` 自动撤权）。Codex 在下次启动时补录同步来的会话。
 
 用 `easync` 查看 EasyTier 连接、对端信任状态与 Syncthing 同步进度。当前 `agy`、`codex`、`dsh`、`minecraft` 均默认为 `direct` 实时同步；如需防双端离线拼接，可在 [host/sync.nix](host/sync.nix) 为对应共享设置 `mode = "zstd"`，再用以下命令手工交接快照：
 

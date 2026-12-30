@@ -95,6 +95,8 @@ Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches w
 
 `daily` defaults `features.sync.enable` to true. Applications may declare default home-relative `path` and `ignorePatterns` of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants `hosts` and picks `mode = "direct"` (default peer-to-peer Syncthing `sendreceive` with 30-day staggered versioning) or `mode = "zstd"` (atomic `.tar.zst` archive handoff under `~/.local/share/easync/<id>` with dirty-local & fork guards and `keep` retention), resolving peer addresses from EasyTier. When sync is enabled and the host has a share, Syncthing starts with its user-managed identity under `~/.local/state/syncthing`, and `syncthing-autopair` automatically binds/rotates/revokes peers over EasyTier IPs on Syncthing events, NetworkManager link changes, and system resume (no manual pairing or polling). `easync` shows EasyTier, peer trust, and Syncthing status plus `zstd` snapshot actions (`push`, `pull`, `list`).
 
+Keep post-sync work in the consuming application. Codex repairs its session index at launch. HMCL declares the Minecraft share path and ignores `session.lock`. Snapshot replacement must protect ignored application files.
+
 There are four targets, all x86_64-linux:
 
 - lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily` + `dev`); enables `features.i915-sriov`, full dev/ops/sec, and safeeyes

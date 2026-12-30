@@ -524,6 +524,11 @@ def test_zstd_handoff_fork_rollback_guards():
         run(lap, "pull", "minecraft", stdin="n\n", fail=True)
         assert (w_lap / "level.dat").read_text() == "v1-accidental"
 
+        lock = w_lap / "session.lock"
+        assert "拒绝删除忽略项" in run(lap, "pull", "minecraft", stdin="discard\n", fail=True)
+        assert lock.read_text() == "active-lock"
+        assert (w_lap / "level.dat").read_text() == "v1-accidental"
+        lock.rename(lap / "session.lock")
         run(lap, "pull", "minecraft", stdin="discard\n")
         assert (w_lap / "level.dat").read_text() == "v2-3hours"
         assert (w_lap / "region/r.1.0.mca").read_text() == "far-chunks"
