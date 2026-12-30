@@ -3,10 +3,11 @@
   featuresFor = name:
     if name == hostName then config.features else self.nixosConfigurations.${name}.config.features;
   enabledHosts = app: lib.filter (name: (featuresFor name).${app}.enable or false) workstations;
-  members = lib.unique (lib.concatMap (s: s.hosts) (builtins.attrValues config.features.sync.shares));
+  localShares = lib.filterAttrs (_: s: lib.elem hostName s.hosts) config.features.sync.shares;
+  members = lib.unique (lib.concatMap (s: s.hosts) (builtins.attrValues localShares));
   remote = lib.genAttrs (lib.remove hostName members) featuresFor;
   hasAddress = f: (f.easytier.enable or false) && f.easytier.ipv4 != null;
-  paired = _: f: f.sync.enable && f.sync.deviceId != null && hasAddress f;
+  participating = _: f: (f.sync.enable or false) && hasAddress f;
 in {
   features.sync = {
     shares = {
@@ -22,8 +23,8 @@ in {
     };
 
     peers = lib.mkIf (hasAddress config.features) (lib.mapAttrs (_: f: {
-      id = f.sync.deviceId;
+      inherit (f.sync) introducer;
       address = lib.head (lib.splitString "/" f.easytier.ipv4);
-    }) (lib.filterAttrs paired remote));
+    }) (lib.filterAttrs participating remote));
   };
 }

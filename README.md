@@ -13,9 +13,14 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 
 ## 同步
 
-首次使用时，在每台参与主机的仓库根目录以普通用户运行 `nix run .#sync-id`。提交已暂存的身份文件，让各机更新到包含双方身份的配置并应用。
+首次启动同步会在本机生成并保留 Syncthing 身份。用 `easync id` 查看设备 ID。配对时双方各运行一次 `easync pair <主机名>`，先核对命令显示的候选 ID 与对方 `easync id` 输出，再确认：
 
-用 `easync` 查看连接和同步进度。AI 会话自动同步。交接 Minecraft 存档前先退出游戏，等传输完成再在另一台机器拉取。
+- lap 运行 `easync pair pc`，pc 运行 `easync pair lap`
+- hjl 运行 `easync pair pc`，pc 运行 `easync pair hjl`
+
+用 `easync unpair <主机名>` 取消配对。
+
+用 `easync` 查看连接和同步进度。交接 Minecraft 存档前先退出游戏，等传输完成再在另一台机器拉取。
 
 | 操作 | 命令 |
 | --- | --- |
@@ -25,7 +30,7 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 | 导出副本到新目录 | `easync export minecraft <前缀> ~/world-copy` |
 | 恢复旧存档并发布为新版本 | `easync restore minecraft <前缀>` |
 
-[配置共享、处理分叉和迁移存档](features/network/sync/README.md)
+[配置共享、配对原理和迁移说明](features/network/sync/README.md)
 
 ## 在下游 Flake 中使用
 

@@ -59,19 +59,10 @@
 
     checks.${system}.features = import ./host/checks.nix self;
 
-    apps.${system} = (import ./host/matrix.nix {
+    apps.${system} = import ./host/matrix.nix {
       inherit pkgs;
       hosts = self.nixosConfigurations;
       root = self.outPath;
-    }) // {
-      sync-id = {
-        type = "app";
-        program = nixpkgs.lib.getExe (pkgs.writeShellApplication {
-          name = "sync-id";
-          runtimeInputs = with pkgs; [syncthing openssl sops jq gnused coreutils diffutils gitMinimal];
-          text = builtins.readFile ./features/network/sync/id.sh;
-        });
-      };
     };
 
     nixosModules = {

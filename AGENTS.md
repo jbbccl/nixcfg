@@ -93,9 +93,7 @@ Shared host presets live under `profile/` using `lib.mkDefault`. Profile files a
 
 Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
 
-`daily` defaults `features.sync.enable` to true. Applications may declare default home-relative `path` and `ignorePatterns` of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants `hosts` and picks `mode = "direct"` (default peer-to-peer Syncthing `sendreceive` with 30-day staggered versioning) or `mode = "zstd"` (atomic `.tar.zst` archive handoff under `~/.local/share/easync/<id>` with dirty-local & fork guards and `keep` retention), resolving peer addresses from EasyTier. Syncthing starts only when at least one peer is paired; `easync` shows `easytier-cli peer`, Syncthing status/standby state, and `zstd` snapshot actions (`push`, `pull`, `list`, `restore`, `export`).
-
-Run `nix run .#sync-id` as the user to stage the host's public PEM certificate (`syncthing-<host>.pem` with `# <device-id>` header) and SOPS-encrypted private key (`syncthing-<host>.key`). Nix reads the device ID directly from `.pem`. Test with `bash features/network/sync/test_id.sh` and `python3 features/network/sync/test_easync.py` (requires Nix, Python 3.14, Syncthing, OpenSSL, SOPS, age and jq).
+`daily` defaults `features.sync.enable` to true. Applications may declare default home-relative `path` and `ignorePatterns` of `features.sync.shares.<id>`. Participating hosts import `host/sync.nix`, which grants `hosts` and picks `mode = "direct"` (default peer-to-peer Syncthing `sendreceive` with 30-day staggered versioning) or `mode = "zstd"` (atomic `.tar.zst` archive handoff under `~/.local/share/easync/<id>` with dirty-local & fork guards and `keep` retention), resolving peer addresses from EasyTier. When sync is enabled and the host has a share, Syncthing starts with its user-managed identity under `~/.local/state/syncthing`. `easync id`, `pair <host>`, and `unpair <host>` inspect or manage trusted peer relationships; `easync` also shows EasyTier and Syncthing status plus `zstd` snapshot actions (`push`, `pull`, `list`, `restore`, `export`). The pc defaults `features.sync.introducer = true`; pairing it as introducer allows it to introduce devices sharing a common resource.
 
 There are four targets, all x86_64-linux:
 
@@ -191,7 +189,7 @@ To add a host:
 2. Register it in flake.nix nixosConfigurations:
    new-host = mkSystem "new-host" [./host/new-host/configuration.nix];
 3. Keep all host-specific differences under host/<new-host>/
-4. Give each participating host its own identity with `nix run .#sync-id` and explicitly grant access in `host/sync.nix`.
+4. Explicitly grant shared-resource access in `host/sync.nix`, choose an introducer (pc is the default), and pair participating hosts in both directions with `easync pair <host>` after verifying IDs with `easync id`.
 
 secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}".
 Hosts consuming secrets from another directory must set `secrets.path` (e.g. `./secrets` downstream). The ISO disables `features.apiKeyEnv.enable` and needs no personal secrets directory.

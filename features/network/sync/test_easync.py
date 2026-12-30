@@ -4,8 +4,14 @@ import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+import easync
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "easync.py"
@@ -30,12 +36,11 @@ def ensure_tools():
 TOOL_PATH = ensure_tools()
 
 
-def write_cfg(home, *, host, ready=False, has_id=True, keep=3):
+def write_cfg(home, *, host, ready=False, keep=3):
     cfg = home / "easync.json"
     cfg.write_text(json.dumps({
         "hostName": host,
         "ready": ready,
-        "hasIdentity": has_id,
         "sharePaths": ["Game/world", ".codex/sessions"],
         "zstdShares": {
             "minecraft": {
@@ -81,20 +86,98 @@ def test_standby_status():
         home.mkdir()
         stub_et(home, ok=True)
 
-        # 1. Standby: no local identity yet -> exit 0 (EasyTier ok), clear message
-        write_cfg(home, host="lap", ready=False, has_id=False)
+        write_cfg(home, host="lap")
         out = run(home)
-        assert "10.144.144.1" in out and "尚未生成身份" in out
+        assert "10.144.144.1" in out and "没有启用的同步资源" in out
 
-        # 2. Standby: local identity ready, 0 paired peers -> exit 0, clear message
-        write_cfg(home, host="lap", ready=False, has_id=True)
-        out = run(home)
-        assert "本机身份已就绪" in out and "未启动" in out
-
-        # 3. EasyTier down + standby -> exit non-zero, still prints both sections
         stub_et(home, ok=False)
         out = run(home, fail=True)
         assert "[EasyTier]" in out and "[Syncthing]" in out
+
+
+def generate_device(directory):
+    subprocess.run(["syncthing", "generate", "--no-port-probing", f"--home={directory}"],
+                   check=True, capture_output=True)
+    return subprocess.check_output(["syncthing", f"--home={directory}", "device-id"], text=True).strip()
+
+
+def test_local_pairing():
+    cfg = {
+        "ready": True,
+        "peers": {
+            "pc": {"address": "192.0.2.1", "introducer": True},
+            "hjl": {"address": "192.0.2.3", "introducer": False},
+        },
+        "managedFolders": ["codex", "world", "easync-world"],
+        "folders": {
+            "codex": {"hosts": ["pc"], "path": "/codex", "ignorePatterns": ["*.lock"]},
+            "easync-world": {"hosts": ["pc", "hjl"], "path": "/store", "ignorePatterns": None},
+        },
+    }
+    with TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        peer_id = generate_device(home)
+        pem = (home / "cert.pem").read_text()
+    raw = peer_id.replace("-", "")
+    raw = "".join(raw[i:i+13] for i in range(0, 56, 14))
+    conf = {"devices": [{"deviceID": "lap"}], "folders": [{"id": "world"}, {"id": "personal"}]}
+
+    def call(method, path, data=None):
+        if path == "/rest/system/status":
+            return {"myID": "lap"}
+        if path == "/rest/svc/deviceid?id=" + raw:
+            return {"id": peer_id}
+        if path == "/rest/config/folders":
+            assert method == "POST" and data["id"] == "codex" and not data["devices"]
+            return
+        if path.startswith("/rest/db/ignores?folder="):
+            folder = path.split("=")[1]
+            assert data == {"ignore": cfg["folders"][folder]["ignorePatterns"]}
+            return
+        assert path == "/rest/config" and method in ("GET", "PUT")
+        if method == "GET":
+            return deepcopy(conf)
+        conf.update(data)
+
+    def command(cmd, host=None):
+        easync.cmd_device(SimpleNamespace(cmd=cmd, host=host), home, cfg)
+
+    def members(fid):
+        return next(f["devices"] for f in conf["folders"] if f["id"] == fid)
+
+    with patch.object(easync, "SyncthingAPI") as api, patch.object(easync.ssl, "get_server_certificate", return_value=pem) as tls:
+        api.return_value.call.side_effect = call
+        command("_configure")
+        assert {f["id"] for f in conf["folders"]} == {"personal", "codex", "easync-world"}
+        assert members("codex") == [{"deviceID": "lap"}]
+        for name in ("unknown", "pc"):
+            with patch("builtins.input", return_value="n"):
+                with TestCase().assertRaises(ValueError):
+                    command("pair", name)
+        tls.assert_called_once_with(("192.0.2.1", 22000), timeout=5)
+        assert len(conf["devices"]) == 1
+        with patch("builtins.input", return_value="y"):
+            command("pair", "pc")
+        assert conf["devices"][1]["introducer"]
+        assert {m["deviceID"] for m in members("codex")} == {"lap", peer_id}
+        with TestCase().assertRaises(ValueError):
+            easync.configure(api.return_value, cfg, "lap", "pc", "changed")
+        conf["devices"].append({
+            "name": "hjl", "deviceID": "third", "introducedBy": peer_id, "addresses": ["dynamic"],
+        })
+        for fid in cfg["folders"]:
+            members(fid).append({"deviceID": "third", "introducedBy": peer_id})
+        command("_configure")
+        assert conf["devices"][-1]["addresses"] == ["tcp://192.0.2.3:22000"]
+        assert members("easync-world")[-1] == {"deviceID": "third", "introducedBy": peer_id}
+        assert {m["deviceID"] for m in members("codex")} == {"lap", peer_id}
+        cfg["peers"]["pc"]["introducer"] = False
+        command("_configure")
+        assert not conf["devices"][1]["introducer"]
+        with patch("builtins.input", return_value="y"):
+            command("unpair", "pc")
+        assert members("codex") == [{"deviceID": "lap"}]
+        assert all(d["deviceID"] != peer_id for d in conf["devices"])
 
 
 def test_live_status():
@@ -102,13 +185,10 @@ def test_live_status():
         home = Path(tmp) / "lap"
         home.mkdir()
         stub_et(home, ok=True)
-        write_cfg(home, host="lap", ready=True, has_id=True)
+        cfg_path = write_cfg(home, host="lap", ready=True)
         st_dir = home / ".local/state/syncthing"
-        peer_dir = Path(tmp) / "peer"
-        subprocess.run(["syncthing", "generate", f"--home={peer_dir}"], check=True, capture_output=True)
-        peer_id = subprocess.check_output(["syncthing", f"--home={peer_dir}", "device-id"], text=True).strip()
-        subprocess.run(["syncthing", "generate", f"--home={st_dir}"], check=True, capture_output=True)
-        my_id = subprocess.check_output(["syncthing", f"--home={st_dir}", "device-id"], text=True).strip()
+        peer_id = generate_device(Path(tmp) / "peer")
+        my_id = generate_device(st_dir)
 
         # Inject special characters into API key to verify XML decoding & header safety
         xml_path = st_dir / "config.xml"
@@ -133,36 +213,31 @@ def test_live_status():
 
             world = Path(tmp) / "live-world"
             world.mkdir()
-            import http.client, socket
-
-            class UConn(http.client.HTTPConnection):
-                def connect(self):
-                    self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                    self.sock.connect(str(sock))
-
-            def post(path, payload):
-                c = UConn("syncthing.local")
-                c.request("POST", path, body=json.dumps(payload).encode(),
-                          headers={"X-API-Key": custom_key, "Content-Type": "application/json"})
-                r = c.getresponse()
-                r.read()
-                assert r.status == 200, r.status
-
-            post("/rest/config/devices", {"deviceID": peer_id, "name": "pc", "addresses": ["tcp://10.144.144.1:22000"]})
-            post("/rest/config/folders", {
-                "id": "codex", "label": "codex", "path": str(world),
-                "fsWatcherEnabled": False,
-                "devices": [{"deviceID": my_id}, {"deviceID": peer_id}],
-            })
-            post("/rest/config/folders", {
+            env = {"STGUIADDRESS": f"unix://{sock}"}
+            cfg = json.loads(cfg_path.read_text())
+            cfg.update(peers={"pc": {"address": "192.0.2.1", "introducer": True}},
+                       managedFolders=["codex"], folders={"codex": {
+                           "hosts": ["pc"], "path": str(world), "fsWatcherEnabled": False,
+                           "ignorePatterns": ["*.tmp"]}})
+            cfg_path.write_text(json.dumps(cfg))
+            assert run(home, "id", extra_env=env).strip() == my_id
+            run(home, "_configure", extra_env=env)
+            assert "尚未配对" in run(home, extra_env=env)
+            api = easync.SyncthingAPI(home)
+            api.gui_addr = env["STGUIADDRESS"]
+            easync.configure(api, cfg, my_id, "pc", peer_id)
+            run(home, "_configure", extra_env=env)
+            assert api.call("GET", f"/rest/config/devices/{peer_id}")["introducer"]
+            api.call("POST", "/rest/config/folders", {
                 "id": "paused-dir", "label": "paused-dir", "path": str(Path(tmp) / "paused"),
                 "paused": True, "fsWatcherEnabled": False,
                 "devices": [{"deviceID": my_id}, {"deviceID": peer_id}],
             })
             (world / "rollout.jsonl").write_text("{}\n")
-            post("/rest/db/scan?folder=codex", {})
+            (world / "ignored.tmp").touch()
+            api.call("POST", "/rest/db/scan?folder=codex")
 
-            out = run(home, extra_env={"STGUIADDRESS": f"unix://{sock}"})
+            out = run(home, extra_env=env)
             assert "codex" in out and "Up to Date (1 files)" in out
             assert "pc" in out and "offline" in out and "pending" in out
             assert "paused-dir  local: Paused" in out
@@ -235,7 +310,7 @@ def test_zstd_handoff_dirty_fork_gc_restore():
         for h in (lap, pc):
             h.mkdir()
             stub_et(h, ok=True)
-            write_cfg(h, host=h.name, ready=False, has_id=True, keep=3)
+            write_cfg(h, host=h.name, keep=3)
 
         # Symlinked parent ~/Game -> external disk directory
         ext_lap = Path(tmp) / "disk-lap"
@@ -329,8 +404,6 @@ def test_zstd_handoff_dirty_fork_gc_restore():
 
 
 def test_choose_restore_export():
-    import easync
-
     with TemporaryDirectory() as tmp:
         home = Path(tmp)
         write_cfg(home, host="lap")
@@ -373,10 +446,6 @@ def test_choose_restore_export():
 
 
 def test_restore_local_changes():
-    import easync
-    from types import SimpleNamespace
-    from unittest.mock import patch
-
     with TemporaryDirectory() as tmp:
         home = Path(tmp)
         share = {"path": "world", "ignorePatterns": ["session.lock", "*.local"]}
@@ -430,6 +499,7 @@ if __name__ == "__main__":
     test_archive_repair()
     test_archive_retention()
     test_standby_status()
+    test_local_pairing()
     test_zstd_handoff_dirty_fork_gc_restore()
     test_choose_restore_export()
     test_restore_local_changes()
