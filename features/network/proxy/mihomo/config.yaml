@@ -12,10 +12,10 @@ profile:
   store-fake-ip: true
 
 proxy-providers:
-  Airport_01: &airport
+NET_IFACES_PROVIDER_PLACEHOLDER  Airport_01: &airport
     type: http
     url: "AIRPORT01_URL_PLACEHOLDER"
-    proxy: DIRECT
+    proxy: AIRPORT_PROXY_PLACEHOLDER
     interval: 86400
     exclude-type: direct|reject|pass
     exclude-filter: '(?i)过滤掉|剩余|流量|到期|过期|重置|订阅|官网|客服|公告|邀请|返利|直连|traffic|expire'
@@ -24,28 +24,29 @@ proxy-providers:
       url: https://www.gstatic.com/generate_204
       interval: 300
       expected-status: 204
-    override:
-      additional-prefix: '[ mj ]'
+    override: &airport_override
+      additional-prefix: '[ mj ]'AIRPORT_DIALER_PLACEHOLDER
   Airport_02:
     <<: *airport
     url: "AIRPORT02_URL_PLACEHOLDER"
     override:
+      <<: *airport_override
       additional-prefix: '[ bj ]'
 
 proxy-groups:
-  - {name: 节点选择, type: select, proxies: [香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT]}
-
+  - {name: 节点选择, type: select, proxies: [香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT_TARGET_PLACEHOLDER]}
+IFACE_GROUPS_PLACEHOLDER
   # 独立分流服务
   - &site
     name: OpenAI
     type: select
-    proxies: [节点选择, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, DIRECT]
+    proxies: [节点选择, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, DIRECT_TARGET_PLACEHOLDER]
     use: &airports [Airport_01, Airport_02]
   - {<<: *site, name: GitHub 服务}
   - {<<: *site, name: Google 服务, default-selected: 日本节点}
 
   # MetaCubeXD 按 GLOBAL 的列表排序，漏列的组会排到节点选择前面。
-  - {name: GLOBAL, type: select, proxies: [节点选择, Google 服务, OpenAI, GitHub 服务, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT]}
+  - {name: GLOBAL, type: select, proxies: [节点选择, GLOBAL_IFACE_GROUPS_PLACEHOLDERGoogle 服务, OpenAI, GitHub 服务, 香港节点, 新加坡节点, 日本节点, 台湾节点, 美国节点, 欧洲节点, 自建/家宽节点, 全部节点, DIRECT]}
 
   # 节点池与地区组
   - &nodes {name: 全部节点, type: select, use: *airports, empty-fallback: REJECT}
@@ -112,9 +113,7 @@ dns:
     - 'connectivitycheck.gstatic.com'
     - 'captive.apple.com'
   default-nameserver: [https://223.5.5.5/dns-query, https://223.6.6.6/dns-query]
-  proxy-server-nameserver: &domestic [https://223.5.5.5/dns-query, https://doh.pub/dns-query]
-  direct-nameserver: *domestic
-  nameserver-policy:
+DOMESTIC_DNS_PLACEHOLDER  nameserver-policy:
     'rule-set:private_domain': system
     'rule-set:github': ['https://1.1.1.1/dns-query#GitHub 服务', 'https://8.8.8.8/dns-query#GitHub 服务']
     'rule-set:openai': ['https://1.1.1.1/dns-query#OpenAI', 'https://8.8.8.8/dns-query#OpenAI']
@@ -138,11 +137,11 @@ rules:
   # 直连与拦截
 EXTRA_DIRECT_RULES_PLACEHOLDER  - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,private_domain,DIRECT
-  - DOMAIN-SUFFIX,argotunnel.com,DIRECT
+  - DOMAIN-SUFFIX,argotunnel.com,DIRECT_TARGET_PLACEHOLDER
   - RULE-SET,ads,REJECT
-  - RULE-SET,steam_cn,DIRECT
-  - RULE-SET,pt,DIRECT
-  - RULE-SET,trackers,DIRECT
+  - RULE-SET,steam_cn,DIRECT_TARGET_PLACEHOLDER
+  - RULE-SET,pt,DIRECT_TARGET_PLACEHOLDER
+  - RULE-SET,trackers,DIRECT_TARGET_PLACEHOLDER
   # 拦截非国内 QUIC，避免不支持 UDP 的代理节点黑洞导致浏览器超时
   - AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((RULE-SET,cn_domain))),(NOT,((RULE-SET,cn_ip,no-resolve)))),REJECT
 
@@ -152,9 +151,9 @@ EXTRA_DIRECT_RULES_PLACEHOLDER  - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,google,Google 服务
 
   # 通用兜底
-  - RULE-SET,cn_domain,DIRECT
+  - RULE-SET,cn_domain,DIRECT_TARGET_PLACEHOLDER
   - RULE-SET,foreign_domain,节点选择
-  - RULE-SET,cn_ip,DIRECT,no-resolve
+  - RULE-SET,cn_ip,DIRECT_TARGET_PLACEHOLDER,no-resolve
   - MATCH,节点选择
   # 不支持 UDP 的节点会跳过上一条规则，避免内核最终回退到直连。
   - MATCH,REJECT

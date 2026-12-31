@@ -56,6 +56,7 @@
     # 网络与远程访问
     mihomo = {
       dnsMode = "redir-host";
+      multiInterface = true;
       extraDirectCidrs = ["210.34.84.127/32"];
     };
     ssh.enable = true;

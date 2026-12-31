@@ -183,6 +183,10 @@ in
   assert lap.features.sync.peers == {hjl = "10.144.144.3"; pc = "10.144.144.1";};
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
+  assert lap.features.mihomo.multiInterface && lap.systemd.services ? mihomo-ifaces && lap.systemd.services.mihomo.environment.SAFE_PATHS == "/run/mihomo-ifaces";
+  assert lib.hasInfix "Net_Ifaces:" lap.sops.templates."mihomo-config.yaml".content;
+  assert !manual.features.mihomo.multiInterface && !(manual.systemd.services ? mihomo-ifaces) && !(manual.systemd.services.mihomo.environment ? SAFE_PATHS);
+  assert !(lib.hasInfix "Net_Ifaces:" manual.sops.templates."mihomo-config.yaml".content);
   assert builtins.attrNames lap.features.sync.shares == ["agy" "agy-annotations" "codex" "dsh" "ludusavi" "minecraft"];
   assert hasPkg "ludusavi" lap && hasPkg "ludu" lap;
   assert lap.features.sync.shares.ludusavi.hosts == ["lap" "pc"];
