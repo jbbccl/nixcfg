@@ -22,7 +22,7 @@ import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
-from copy import deepcopy
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -184,15 +184,20 @@ def write_stignore(folder_path, patterns):
     tmp.replace(ig)
 
 
-def configure(api, home, cfg, my_id, discovered=None):
+@contextmanager
+def pair_lock(home):
     lock_dir = home / ".local/state/easync"
     lock_dir.mkdir(parents=True, exist_ok=True)
     with (lock_dir / ".pair.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        yield lock_dir
+
+
+def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
+    with pair_lock(home) as lock_dir:
         conf = api.call("GET", "/rest/config")
         orig_devices = conf.get("devices") or []
         orig_folders = conf.get("folders") or []
-        before_devices, before_folders = deepcopy(orig_devices), deepcopy(orig_folders)
 
         by_id = {d["deviceID"]: d for d in orig_devices}
         by_name = {}
@@ -212,8 +217,8 @@ def configure(api, home, cfg, my_id, discovered=None):
             }
             discovered = discover_peers(api, to_probe)
 
-        devices = [dict(by_id[my_id])] if my_id in by_id else []
-        paired, seen_ids = {}, {my_id}
+        devices = {my_id: by_id[my_id]} if my_id in by_id else {}
+        paired = {}
         for host, peer_addr in cfg["peers"].items():
             live_id = discovered.get(host)
             if live_id and live_id != my_id:
@@ -224,52 +229,70 @@ def configure(api, home, cfg, my_id, discovered=None):
                 key = dev["deviceID"]
             else:
                 continue
-            require(key not in seen_ids, f"设备 ID 冲突: {host} ({key})")
-            seen_ids.add(key)
-            dev.pop("introducedBy", None)
+            require(key not in devices, f"设备 ID 冲突: {host} ({key})")
+            if dev.get("introducedBy"):
+                del dev["introducedBy"]
+            if by_name.get(host, {}).get("paused"):
+                dev["paused"] = True
             ip, port = split_peer(peer_addr)
             dev.update(name=host, addresses=[f"tcp://{ip}:{port}"], introducer=False,
-                       autoAcceptFolders=False, allowedNetworks=[f"{ip}/32"], paused=False)
+                       autoAcceptFolders=False, allowedNetworks=[f"{ip}/32"])
             paired[host] = key
-            devices.append(dev)
+            devices[key] = dev
 
+        managed_file = lock_dir / "managed-folders"
+        previous = set(managed_file.read_text().splitlines()) if managed_file.exists() else set()
         managed = {f for s in cfg["managed"] for f in (s, f"easync-{s}")}
+        current = set()
+        initialize = {}
         existing = {f["id"]: f for f in orig_folders}
-        folders = [dict(f) for fid, f in existing.items() if fid not in managed]
+        folders = {fid: f for fid, f in existing.items() if fid not in managed and fid not in previous}
         for sid, s in cfg["shares"].items():
             archive = s["mode"] == "zstd"
             fid = f"easync-{sid}" if archive else sid
-            settings = {
-                "path": str(home / (f".local/share/easync/{sid}" if archive else s["path"])),
-                "type": "sendreceive",
-                "fsWatcherDelayS": 5 if archive else 30,
-                "versioning": {"type": ""} if archive else {
-                    "type": "staggered",
-                    "params": {"cleanInterval": "3600", "maxAge": "2592000"},
-                },
-            }
-            folder = dict(existing[fid]) if fid in existing else {"id": fid, "label": fid, "devices": []}
-            if not folder.get("paused"):
-                folder_path = Path(settings["path"])
-                if fid not in existing:
-                    if not archive:
-                        write_stignore(folder_path, s["ignorePatterns"])
-                    (folder_path / ".stfolder").mkdir(parents=True, exist_ok=True)
-                elif not archive and full_reconcile and (folder_path / ".stfolder").is_dir():
-                    write_stignore(folder_path, s["ignorePatterns"])
+            current.add(fid)
+            folder = dict(existing.get(fid, {"id": fid, "label": fid}))
+            versioning = dict(folder.get("versioning") or {})
+            versioning["type"] = "" if archive else "staggered"
+            if not archive:
+                versioning["params"] = {"cleanInterval": "3600", "maxAge": "2592000"}
+            folder_path = home / (f".local/share/easync/{sid}" if archive else s["path"])
+            folder.update(path=str(folder_path), type="sendreceive", fsWatcherDelayS=5 if archive else 30,
+                          versioning=versioning)
+            if sid in reset or fid not in existing:
+                folder_path.mkdir(parents=True, exist_ok=True)
+                require(os.access(folder_path, os.W_OK | os.X_OK), f"无法写入同步目录: {folder_path}")
+                initialize[fid] = folder_path, None if archive else s["ignorePatterns"]
+            elif full_reconcile and not archive and not folder.get("paused") and (folder_path / ".stfolder").is_dir():
+                write_stignore(folder_path, s["ignorePatterns"])
             members = {m["deviceID"]: m for m in folder.get("devices") or []}
-            allowed = [{"deviceID": my_id}]
+            allowed = {my_id: members.get(my_id, {"deviceID": my_id})}
             for name in s["hosts"]:
                 if key := paired.get(name):
                     member = dict(members.get(key, {"deviceID": key}))
-                    member.pop("introducedBy", None)
-                    allowed.append(member)
-            folder.update(settings, devices=allowed)
-            folders.append(folder)
+                    if member.get("introducedBy"):
+                        del member["introducedBy"]
+                    allowed[key] = member
+            if allowed != members:
+                folder["devices"] = list(allowed.values())
+            folders[fid] = folder
 
-        if devices != before_devices or folders != before_folders:
-            conf.update(devices=devices, folders=folders)
+        if reset:
+            # 先移除旧索引再补标记，避免把清空的目录当作本机删除。
+            remaining = [f for f in orig_folders if f["id"] not in initialize]
+            if len(remaining) != len(orig_folders):
+                api.call("PUT", "/rest/config", {**conf, "folders": remaining})
+        for path, patterns in initialize.values():
+            if patterns is not None:
+                write_stignore(path, patterns)
+            (path / ".stfolder").mkdir(exist_ok=True)
+        if reset or devices != by_id or folders != existing:
+            conf.update(devices=list(devices.values()), folders=list(folders.values()))
             api.call("PUT", "/rest/config", conf)
+        if current != previous:
+            tmp = lock_dir / ".managed-folders.tmp"
+            tmp.write_text("\n".join(sorted(current)))
+            tmp.replace(managed_file)
         return paired
 
 
@@ -277,20 +300,87 @@ def cmd_reset(args, home, cfg):
     targets = [args.id] if args.id else list(cfg["shares"])
     api = SyncthingAPI(home, retries=5)
     my_id = api.call("GET", "/rest/system/status")["myID"]
-    reset_fids = {f"easync-{k}" if cfg["shares"][k]["mode"] == "zstd" else k for k in targets}
-    lock_dir = home / ".local/state/easync"
-    lock_dir.mkdir(parents=True, exist_ok=True)
-    with (lock_dir / ".pair.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        conf = api.call("GET", "/rest/config")
-        conf["folders"] = [f for f in conf.get("folders") or [] if f["id"] not in reset_fids]
-        for d in conf.get("devices") or []:
-            if d["deviceID"] != my_id:
-                d["paused"] = True
-        api.call("PUT", "/rest/config", conf)
-    configure(api, home, cfg, my_id)
+    configure(api, home, cfg, my_id, reset=targets)
     print(f"已重置: {', '.join(targets)}")
     return 0
+
+
+def set_paused(api, home, ident, share, paused):
+    fid = f"easync-{ident}" if share["mode"] == "zstd" else ident
+    url = f"/rest/config/folders/{quote(fid)}"
+    with pair_lock(home):
+        api.call("PATCH", url, {"paused": paused})
+        require(api.call("GET", url)["paused"] == paused, f"未能确认共享状态: {ident}")
+    print(f"{ident}: {'已暂停' if paused else '已恢复同步'}")
+
+
+def restore_versions(api, home, ident, share, filename):
+    root = home / share["path"]
+    url = f"/rest/folder/versions?folder={quote(ident)}"
+
+    def check_folder():
+        folder = api.call("GET", f"/rest/config/folders/{quote(ident)}")
+        require(Path(folder["path"]) == root and root.is_dir() and not root.is_symlink(),
+                f"共享路径不一致、缺失或为软链: {root}")
+        require(not folder["paused"] and (root / ".stfolder").is_dir(), "请先恢复共享或修复目录标记")
+
+    def local_file(name):
+        path = root / name
+        require(path.resolve() == root.resolve() / name and not path.is_symlink(), f"拒绝软链: {name!r}")
+        try:
+            st = path.stat()
+        except FileNotFoundError:
+            return None
+        require(stat.S_ISREG(st.st_mode), f"恢复目标不是普通文件: {name!r}")
+        return st.st_ino, st.st_size, st.st_mtime_ns
+
+    check_folder()
+    history = api.call("GET", url, timeout=60) or {}
+    selected, before = {}, {}
+    for name, versions in sorted(history.items()):
+        if filename is not None and name != filename:
+            continue
+        require(all(p not in ("", ".", "..") for p in name.split("/")), f"非法历史路径: {name!r}")
+        if not versions or name == ".stignore" or is_ignored(name, share["ignorePatterns"]):
+            continue
+        current = local_file(name)
+        if filename is None and current is not None:
+            continue
+        versions = sorted(versions, key=lambda v: datetime.fromisoformat(v["versionTime"]), reverse=True)
+        index = 1
+        if filename is not None:
+            for i, v in enumerate(versions, 1):
+                print(f"[{i}] {v['versionTime']}  {fmt_bytes(v['size'])}")
+            choice = input("选择历史版本序号（回车取消）: ").strip()
+            require(choice.isdecimal() and 1 <= int(choice) <= len(versions), "未选择有效版本，已取消")
+            index = int(choice)
+        selected[name] = versions[index - 1]["versionTime"]
+        before[name] = current
+        print(f"{'覆盖' if current else '补回'} {name!r}  {selected[name]}")
+
+    require(selected, "没有匹配的可恢复文件。请在接收删除的主机尝试，或指定要回滚的相对文件路径")
+    print(f"将恢复 {len(selected)} 个文件并同步到对端。逐文件历史可能来自不同时间，请先关闭应用。")
+    require(input("输入 restore 继续: ").strip() == "restore", "已取消")
+    # Syncthing 先归档当前文件，避免同秒的归档名覆盖待恢复版本。
+    if filename and before[filename] is not None:
+        now = time.time()
+        if any(int(datetime.fromisoformat(v["versionTime"]).timestamp()) == int(now) for v in history[filename]):
+            time.sleep(int(now) + 1 - now)
+    with pair_lock(home):
+        check_folder()
+        require(all(local_file(name) == before[name] for name in selected), "确认期间本地文件发生变化，已中止")
+        try:
+            errors = api.call("POST", url, selected, timeout=120) or {}
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            raise ValueError(f"恢复结果未确认，请先核对本机文件再重试: {exc}") from exc
+        # 重建索引后，归档的旧修改时间可能让对端的删除记录胜出。
+        for name in selected.keys() - errors.keys():
+            os.utime(root / name, follow_symlinks=False)
+        if errors:
+            raise ValueError("部分文件可能已恢复，请核对结果。失败项:\n" +
+                             "\n".join(f"{name!r}: {err}" for name, err in errors.items()))
+        try_rescan(home, ident)
+    print(f"已恢复 {len(selected)} 个文件")
 
 
 def watch(home, cfg, *, delays=(3, 9)):
@@ -314,11 +404,15 @@ def watch(home, cfg, *, delays=(3, 9)):
         except BlockingIOError:
             pass
 
-    def pair_addrs(api, my_id, addrs):
+    def pair_peers(peers):
+        nonlocal paired
+        if found := discover_peers(api, peers):
+            paired = configure(api, home, cfg, my_id, discovered=found)
+
+    def pair_addrs(addrs):
         ips = {extract_ip(a) for a in addrs if a}
-        if matched := {h: addr for h, addr in cfg["peers"].items() if split_peer(addr)[0] in ips}:
-            if found := discover_peers(api, matched):
-                configure(api, home, cfg, my_id, discovered=found)
+        if ips:
+            pair_peers({h: addr for h, addr in cfg["peers"].items() if split_peer(addr)[0] in ips})
 
     def probe_burst():
         for idx, delay in enumerate((0, *delays)):
@@ -330,8 +424,8 @@ def watch(home, cfg, *, delays=(3, 9)):
             paired = configure(api, home, cfg, my_id)
             conns = (api.call("GET", "/rest/system/connections") or {}).get("connections", {})
             if all((did := paired.get(h)) and conns.get(did, {}).get("connected") for h in cfg["peers"]):
-                return api, my_id
-        return api, my_id
+                break
+        return api, my_id, paired
 
     if threading.current_thread() is threading.main_thread():
         prev = {sig: signal.signal(sig, wake) for sig in (signal.SIGUSR1, signal.SIGHUP)}
@@ -340,23 +434,31 @@ def watch(home, cfg, *, delays=(3, 9)):
     try:
         while True:
             try:
-                api, my_id = probe_burst()
+                api, my_id, paired = probe_burst()
                 events = api.call("GET", f"/rest/events?limit=1&events={events_filter}&timeout=0") or []
                 last_id = events[-1]["id"] if events else 0
                 pending = api.call("GET", "/rest/cluster/pending/devices") or {}
-                pair_addrs(api, my_id, (v.get("address") for v in pending.values() if isinstance(v, dict)))
+                pair_addrs(v.get("address") for v in pending.values() if isinstance(v, dict))
 
+                retry = 30
+                retry_at = time.monotonic() + retry
                 while True:
+                    missing = {h: addr for h, addr in cfg["peers"].items() if h not in paired}
+                    wait = retry_at - time.monotonic() if missing else 3610
+                    if wait <= 0:
+                        pair_peers(missing)
+                        retry = min(300, retry * 2)
+                        retry_at = time.monotonic() + retry
+                        continue
                     conn = api.open_get(f"/rest/events?since={last_id}&events={events_filter}&timeout=3600", timeout=3610)
                     resp = None
                     try:
                         resp = conn.getresponse()
                         require(200 <= resp.status < 300, f"Syncthing HTTP {resp.status}: /rest/events")
-                        readable, _, _ = select.select([conn.sock, r_fd], [], [], 3610)
+                        readable, _, _ = select.select([conn.sock, r_fd], [], [], wait)
                         if r_fd in readable:
                             drain()
-                            api, my_id = probe_burst()
-                            continue
+                            break
                         if conn.sock not in readable:
                             continue
                         raw = resp.read()
@@ -371,7 +473,7 @@ def watch(home, cfg, *, delays=(3, 9)):
                             data = ev.get("data") or {}
                             addrs.append(data.get("address"))
                             addrs.extend((x or {}).get("address") for x in data.get("added") or [])
-                        pair_addrs(api, my_id, addrs)
+                        pair_addrs(addrs)
             except (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError):
                 time.sleep(1)
     finally:
@@ -460,6 +562,7 @@ def install_zstd(archive, expected_tree, target, patterns, live_tree):
     real_target = target.resolve() if live_tree is not None and target.is_symlink() else target
     real_target.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".easync-", dir=real_target.parent))
+    stage_stat = stage.lstat()
     try:
         def check_member(member, dest):
             member = tarfile.data_filter(member, dest)
@@ -473,6 +576,12 @@ def install_zstd(archive, expected_tree, target, patterns, live_tree):
         flag = "--update=none-fail" if live_tree is None else "--exchange"
         subprocess.run(["mv", "-T", "--no-copy", flag, str(stage), str(real_target)], check=True)
     finally:
+        # 即使 mv 被中断，也要区分解压目录和已换出的旧目录。
+        if live_tree is not None and not os.path.samestat(stage_stat, stage.lstat()):
+            try:
+                require(scan_tree(stage, patterns, replacing=True)[0] == live_tree, "交换期间本地目录发生变化")
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"快照已安装，旧目录保留在 {stage}：{exc}") from exc
         shutil.rmtree(stage, ignore_errors=True)
 
 
@@ -610,10 +719,6 @@ def cmd_status(home, cfg):
                     if f.get("paused"):
                         folder_rows.append((fid, "local", "Paused"))
                         continue
-                    try:
-                        api.call("POST", f"/rest/db/scan?folder={quote(fid)}", timeout=15)
-                    except (OSError, http.client.HTTPException, ValueError):
-                        pass
                     st = api.call("GET", f"/rest/db/status?folder={quote(fid)}")
                     err = st.get("invalid") or st.get("error") or (f"pullErrors={st['pullErrors']}" if st.get("pullErrors") else "")
                     synced = fmt_time((stats.get(fid, {}).get("lastFile") or {}).get("at"))
@@ -681,8 +786,9 @@ def run_zstd_op(args, home, cfg, ident, share):
     patterns = share["ignorePatterns"]
 
     def finish(version, published):
-        history, tips = load_history(store, version) if published else (records, heads)
-        prune_archives(store, history, tips, version, share.get("keep", 5))
+        if published:
+            history, tips = load_history(store, version)
+            prune_archives(store, history, tips, version, share.get("keep", 5))
         state_file.parent.mkdir(parents=True, exist_ok=True)
         tmp = state_file.with_suffix(".tmp")
         tmp.write_text(version)
@@ -772,6 +878,11 @@ def main():
     sub.add_parser("_watch")
     p = sub.add_parser("reset", help="重置本机目录索引并重连对端")
     p.add_argument("id", nargs="?")
+    for name, desc in (("pause", "暂停指定共享的同步"), ("resume", "恢复指定共享的同步")):
+        sub.add_parser(name, help=desc).add_argument("id")
+    p = sub.add_parser("restore", help="补回直连共享缺失文件，或选择单个文件的历史版本")
+    p.add_argument("id")
+    p.add_argument("file", nargs="?", help="共享内的相对文件路径")
     for name, desc in (("push", "发布快照"), ("pull", "接收或回滚快照"), ("list", "列出快照")):
         p = sub.add_parser(name, help=desc)
         p.add_argument("id", nargs="?")
@@ -795,14 +906,23 @@ def main():
             print(f"Syncthing: {exc}", file=sys.stderr)
             return 1
         return 0
-    if args.cmd == "reset":
+    if args.cmd in ("reset", "pause", "resume", "restore"):
         if not cfg["shares"]:
             print("本机没有启用的同步资源", file=sys.stderr)
             return 1
         if args.id is not None and args.id not in cfg["shares"]:
             parser.error(f"未知同步资源: {args.id} (可选: {', '.join(cfg['shares'])})")
         try:
-            return cmd_reset(args, home, cfg)
+            if args.cmd == "reset":
+                return cmd_reset(args, home, cfg)
+            share = cfg["shares"][args.id]
+            api = SyncthingAPI(home)
+            if args.cmd == "restore":
+                require(share["mode"] == "direct", "仅支持 direct 共享，zstd 请使用 eznc pull")
+                restore_versions(api, home, args.id, share, args.file)
+            else:
+                set_paused(api, home, args.id, share, args.cmd == "pause")
+            return 0
         except (OSError, ValueError, EOFError, ET.ParseError, http.client.HTTPException) as exc:
             print(f"Syncthing: {exc}", file=sys.stderr)
             return 1

@@ -209,6 +209,9 @@ def test_local_pairing():
 
             # 3. 已连接跳过探测 + 配置无变更跳过冗余 PUT
             probed.clear()
+            conf["devices"].reverse()
+            conf["folders"].reverse()
+            members("codex").reverse()
             conns[peer_ids[0]] = {"connected": True}
             easync.configure(api, home, cfg, "lap")
             assert probed == [(("192.0.2.3", 22000), 2)]
@@ -246,6 +249,144 @@ def test_local_pairing():
             assert members("easync-world") == [{"deviceID": "lap"}]
 
 
+def test_status_is_read_only():
+    replies = {
+        "/rest/system/status": {"myID": "lap"},
+        "/rest/system/connections": {"connections": {}},
+        "/rest/config/devices": [{"deviceID": "lap"}],
+        "/rest/config/folders": [{"id": "codex"}],
+        "/rest/stats/folder": {},
+        "/rest/db/status?folder=codex": {"state": "idle", "localFiles": 1},
+    }
+    cfg = {"shares": {"codex": {"mode": "direct"}}, "peers": {}}
+    with TemporaryDirectory() as tmp, \
+         patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="")), \
+         patch.object(easync.SyncthingAPI, "call", side_effect=lambda method, path, **kw: replies.get(path)) as call:
+        assert easync.cmd_status(Path(tmp), cfg) == 0
+        call.assert_any_call("GET", "/rest/db/status?folder=codex")
+        assert all(req.args[0] == "GET" for req in call.call_args_list), call.call_args_list
+
+
+def test_reconcile_and_reset():
+    with TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = {
+            "peers": {"pc": "192.0.2.1"},
+            "managed": ["notes", "world"],
+            "shares": {
+                k: {"mode": "direct", "path": k, "hosts": ["pc"], "ignorePatterns": []}
+                for k in ("notes", "world")
+            },
+        }
+        conf = {"devices": [{"deviceID": "lap"}], "folders": [{"id": "personal"}]}
+        writes = []
+        fail_restore = False
+
+        def call(method, path, data=None):
+            if path == "/rest/system/status":
+                return {"myID": "lap"}
+            if path == "/rest/system/connections":
+                return {"connections": {"pc": {"connected": True}}}
+            assert path == "/rest/config"
+            if method == "GET":
+                return deepcopy(conf)
+            if fail_restore and any(f["id"] == "world" for f in data["folders"]):
+                raise TimeoutError("restore")
+            writes.append(deepcopy(data))
+            conf.update(deepcopy(data))
+
+        api = SimpleNamespace(call=call)
+        easync.configure(api, home, cfg, "lap", discovered={"pc": "pc"})
+        conf["devices"][1]["paused"] = True
+        easync.configure(api, home, cfg, "lap", discovered={"pc": "pc"})
+        assert conf["devices"][1]["paused"]
+
+        cfg["managed"].remove("notes")
+        del cfg["shares"]["notes"]
+        easync.configure(api, home, cfg, "lap")
+        assert {f["id"] for f in conf["folders"]} == {"personal", "world"}
+        assert (home / "notes").is_dir()
+
+        args = SimpleNamespace(id="world")
+        with patch.object(easync, "SyncthingAPI", return_value=api):
+            easync.cmd_reset(args, home, cfg)
+            assert conf["devices"][1]["paused"]
+            conf["devices"][1]["paused"] = False
+            (home / "world").rename(home / "saved")
+            (home / "world").touch()
+            writes.clear()
+            with TestCase().assertRaises(OSError):
+                easync.cmd_reset(args, home, cfg)
+            assert not writes
+
+            (home / "world").unlink()
+            fail_restore = True
+            with TestCase().assertRaisesRegex(TimeoutError, "restore"):
+                easync.cmd_reset(args, home, cfg)
+            assert not conf["devices"][1]["paused"]
+
+
+def test_direct_recovery_guards():
+    with TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        write_cfg(home, host="lap")
+        for cmd in ("pause", "resume", "restore"):
+            run(home, cmd, fail=True)
+            assert "未知同步资源" in run(home, cmd, "missing", fail=True)
+        assert "direct" in run(home, "restore", "minecraft", fail=True)
+        world = home / "world"
+        (world / ".stfolder").mkdir(parents=True)
+        (world / "level.dat").write_text("local")
+        share = {"path": "world", "mode": "direct", "hosts": ["pc"], "ignorePatterns": ["session.lock"]}
+        old = "2026-01-01T10:00:00+08:00"
+        new = "2026-01-01T04:00:00Z"
+        versions = {name: [{"versionTime": ts, "size": 4} for ts in (old, new)]
+                    for name in ("level.dat", "region/a.mca", "session.lock")}
+        posts = []
+
+        def call(method, path, data=None, **kw):
+            if path == "/rest/config/folders/minecraft":
+                return {"path": str(world), "paused": False}
+            assert path == "/rest/folder/versions?folder=minecraft"
+            if method == "GET":
+                return versions
+            posts.append(data)
+            return {"region/a.mca": "disk full"}
+
+        api = SimpleNamespace(call=call)
+        with patch("builtins.input", return_value="restore"), TestCase().assertRaisesRegex(ValueError, "disk full"):
+            easync.restore_versions(api, home, "minecraft", share, None)
+        assert posts == [{"region/a.mca": new}]
+        posts.clear()
+
+        def concurrent_write(prompt):
+            (world / "region").mkdir()
+            (world / "region/a.mca").write_text("new data")
+            return "restore"
+
+        with patch("builtins.input", concurrent_write), TestCase().assertRaises(ValueError):
+            easync.restore_versions(api, home, "minecraft", share, None)
+        assert not posts
+
+        # 模拟 Syncthing 按秒命名归档，回滚时会先归档当前文件。
+        now = easync.datetime.fromisoformat(new).timestamp() + 0.25
+
+        def advance(delay):
+            nonlocal now
+            now += delay
+
+        def restore(method, path, data=None, **kw):
+            if method == "GET":
+                return call(method, path)
+            assert int(now) > easync.datetime.fromisoformat(new).timestamp()
+            assert data == {"level.dat": new}
+            return {}
+
+        with patch("builtins.input", side_effect=["1", "restore"]), patch.object(time, "time", lambda: now), \
+             patch.object(time, "sleep", advance), patch.object(easync, "try_rescan"):
+            easync.restore_versions(SimpleNamespace(call=restore), home, "minecraft", share, "level.dat")
+
+
 def test_live_status():
     with TemporaryDirectory() as tmp:
         home = Path(tmp) / "lap"
@@ -264,6 +405,7 @@ def test_live_status():
         env = {"STGUIADDRESS": f"http://127.0.0.1:{port}"}
         write_cfg(home, host="lap", peers={"pc": "192.0.2.1"}, shares={
             "codex": {"mode": "direct", "path": "live-codex", "hosts": ["pc"], "ignorePatterns": ["*.tmp"], "keep": 3},
+            "mc": {"mode": "zstd", "path": "world", "hosts": ["pc"], "ignorePatterns": [], "keep": 3},
         })
         (home / "live-codex").mkdir()
 
@@ -282,6 +424,9 @@ def test_live_status():
             assert "Peers:" in out and "pc  192.0.2.1  pending  待上线自动配对" in out
 
             easync.configure(api, home, cfg, my_id, discovered={"pc": peer_id})
+            with patch.object(api, "call", wraps=api.call) as calls:
+                easync.configure(api, home, cfg, my_id, discovered={"pc": peer_id})
+                assert all(c.args[0] == "GET" for c in calls.call_args_list)
             api.call("POST", "/rest/config/folders", {
                 "id": "paused-dir", "label": "paused-dir", "path": str(Path(tmp) / "paused"),
                 "paused": True, "fsWatcherEnabled": False,
@@ -289,19 +434,68 @@ def test_live_status():
             })
             (home / "live-codex/rollout.jsonl").write_text("{}\n")
             (home / "live-codex/ignored.tmp").touch()
+            api.call("POST", "/rest/db/scan?folder=codex")
 
             out = run(home, extra_env=env)
             assert f"pc  192.0.2.1  offline  {peer_id[:7]}" in out
             assert "Folders:" in out and "codex" in out and "Up to Date (1 files)" in out
             assert "pc" in out and "offline" in out and "pending" in out
             assert "paused-dir  local    Paused" in out
+
+            for cmd in ("pause", "resume"):
+                run(home, cmd, "mc", extra_env=env)
+                assert api.call("GET", "/rest/config/folders/easync-mc")["paused"] == (cmd == "pause")
+                assert not api.call("GET", "/rest/config/folders/codex")["paused"]
+                assert api.call("GET", "/rest/config/folders/paused-dir")["paused"]
         finally:
             proc.terminate()
-            proc.wait(timeout=5)
+            proc.wait(timeout=15)
 
 
 class _StopWatch(BaseException):
     pass
+
+
+def test_watch_retries_unpaired_peers():
+    conf = {"devices": [{"deviceID": "lap"}, {"deviceID": "old", "name": "hjl"}], "folders": []}
+    waits = []
+
+    def call(method, path, data=None):
+        if path == "/rest/config":
+            if method == "PUT":
+                conf.update(deepcopy(data))
+            return deepcopy(conf)
+        if path == "/rest/system/status":
+            return {"myID": "lap"}
+        if path == "/rest/system/connections":
+            return {"connections": {}}
+        return [] if path.startswith("/rest/events?") else {}
+
+    def discover(api, peers):
+        if waits:
+            assert set(peers) == {"pc"}  # 已配对但离线的 hjl 不应被定时探测
+        return {"pc": "new"} if len(waits) >= 2 else {}
+
+    def wait(readers, writers, errors, timeout):
+        if len(waits) == 4:
+            raise _StopWatch()
+        waits.append(timeout)
+        return ([] if len(waits) == 1 else [readers[0]]), [], []
+
+    resp = SimpleNamespace(status=200, read=lambda: b"[]", close=lambda: None)
+    conn = SimpleNamespace(sock=object(), getresponse=lambda: resp, close=lambda: None)
+    api = SimpleNamespace(call=call, open_get=lambda path, timeout: conn)
+    with TemporaryDirectory() as tmp, patch.object(easync, "SyncthingAPI", return_value=api), \
+         patch.object(easync, "discover_peers", side_effect=discover), \
+         patch.object(easync.time, "monotonic", side_effect=lambda: sum(waits)), \
+         patch.object(easync.select, "select", side_effect=wait):
+        home = Path(tmp)
+        cfg = json.loads(write_cfg(home, host="lap", peers={"pc": "192.0.2.1", "hjl": "192.0.2.3"}).read_text())
+        with TestCase().assertRaises(_StopWatch):
+            easync.watch(home, cfg, delays=())
+
+    assert {d["deviceID"] for d in conf["folders"][0]["devices"]} == {"lap", "old", "new"}
+    assert 0 < waits[0] < waits[1] < waits[2] == waits[3]
 
 
 def test_live_watch_events_and_sigusr1():
@@ -460,7 +654,14 @@ def test_archive_repair_and_retention():
         run(home, "pull")
         assert (world / "level.dat").read_text() == "v1"
 
-        (store / f"{version}.json").unlink()
+        (world / "level.dat").write_text("v2")
+        run(home, "push")
+        write_cfg(home, host="lap", keep=1)
+        shutil.rmtree(world)
+        run(home, "pull")
+        assert archive.exists() and (world / "level.dat").read_text() == "v2"
+
+        (store / f"{state.read_text()}.json").unlink()
         for cmd in ("push", "pull", "status"):
             assert "本机版本" in run(home, cmd, fail=True)
 
@@ -587,6 +788,20 @@ def test_zstd_handoff_fork_rollback_guards():
                 easync.run_zstd_op(args, lap, cfg, "minecraft", share)
             item.unlink()
 
+        real_run = subprocess.run
+        for name in ("level.dat", "session.lock"):
+            def write_before_exchange(*a, **kw):
+                (w_lap / name).write_text("late")
+                return real_run(*a, **kw)
+
+            with patch.object(subprocess, "run", write_before_exchange), TestCase().assertRaises(ValueError) as err:
+                easync.run_zstd_op(args, lap, cfg, "minecraft", share)
+            old, = w_lap.parent.glob(".easync-*")
+            assert str(old) in str(err.exception) and (old / name).read_text() == "late"
+            assert (w_lap / "level.dat").read_text() == "gc-4"
+            shutil.rmtree(w_lap)
+            old.rename(w_lap)
+
         (w_lap / "evil").symlink_to("/etc/passwd")
         run(lap, "push", "minecraft", fail=True)
 
@@ -669,8 +884,8 @@ def test_three_hosts_different_paths():
                 and (lap_world / "player.dat").is_file()
                 and (lap_world / "player.dat").read_text() == "hjl-pos"
             ))
-            st_out = run(homes["lap"], extra_env={"STGUIADDRESS": f"http://127.0.0.1:{gui_ports['lap']}"})
-            assert "sync " in st_out
+            lap_env = {"STGUIADDRESS": f"http://127.0.0.1:{gui_ports['lap']}"}
+            wait_until(lambda: "sync " in run(homes["lap"], extra_env=lap_env))
         finally:
             for p in procs:
                 if p.poll() is None:
@@ -758,8 +973,9 @@ def test_reset_recovers_marker_and_resyncs():
             (lap_world / "backup.dat").write_text("restored-backup")
             run(homes["lap"], "_configure", extra_env=envs["lap"])
             assert not (lap_world / ".stfolder").exists()
-            err_out = run(homes["lap"], extra_env=envs["lap"])
-            assert "ERROR" in err_out
+            with patch.dict(os.environ, envs["lap"]):
+                easync.try_rescan(homes["lap"], "minecraft")
+            wait_until(lambda: "ERROR" in run(homes["lap"], extra_env=envs["lap"]))
 
             reset_out = run(homes["lap"], "reset", "minecraft", extra_env=envs["lap"])
             assert "已重置: minecraft" in reset_out
@@ -773,22 +989,56 @@ def test_reset_recovers_marker_and_resyncs():
                 and (pc_world / "backup.dat").read_text() == "restored-backup"
             ))
 
-            # 2. 清空本机目录后 eznc reset minecraft -> pc 文件不被删除，且 lap 重连拉回全部文件
-            shutil.rmtree(lap_world)
-            reset_out = run(homes["lap"], "reset", "minecraft", extra_env=envs["lap"])
-            assert "已重置: minecraft" in reset_out
-            wait_until(lambda: (
-                (lap_world / "level.dat").is_file()
-                and (lap_world / "level.dat").read_text() == "seed-pc"
-                and (lap_world / "region.mca").is_file()
-                and (lap_world / "region.mca").read_text() == "chunks-pc"
-                and (lap_world / "backup.dat").is_file()
-                and (lap_world / "backup.dat").read_text() == "restored-backup"
-            ))
+            # 2. 误删整个目录和主动暂停后移走旧副本，都可以重新拉取。
+            lap_api = easync.SyncthingAPI(homes["lap"])
+            lap_api.gui_addr = envs["lap"]["STGUIADDRESS"]
+            folder_url = "/rest/config/folders/minecraft"
+            for paused in (False, True):
+                if paused:
+                    run(homes["lap"], "pause", "minecraft", extra_env=envs["lap"])
+                    assert lap_api.call("GET", folder_url)["paused"]
+                    lap_world.rename(homes["lap"] / "old-world")
+                else:
+                    shutil.rmtree(lap_world)
+                reset_out = run(homes["lap"], "reset", "minecraft", extra_env=envs["lap"])
+                assert "已重置: minecraft" in reset_out
+                assert lap_api.call("GET", folder_url)["paused"] == paused
+                if paused:
+                    run(homes["lap"], "resume", "minecraft", extra_env=envs["lap"])
+                    assert not lap_api.call("GET", folder_url)["paused"]
+                wait_until(lambda: (
+                    (lap_world / "level.dat").is_file()
+                    and (lap_world / "level.dat").read_text() == "seed-pc"
+                    and (lap_world / "region.mca").is_file()
+                    and (lap_world / "region.mca").read_text() == "chunks-pc"
+                    and (lap_world / "backup.dat").is_file()
+                    and (lap_world / "backup.dat").read_text() == "restored-backup"
+                ))
             assert (pc_world / "level.dat").read_text() == "seed-pc"
             assert (pc_world / "region.mca").read_text() == "chunks-pc"
             assert (pc_world / "backup.dat").read_text() == "restored-backup"
 
+            # 在收到远端覆盖和删除的一侧恢复历史。
+            pc_api = easync.SyncthingAPI(homes["pc"])
+            pc_api.gui_addr = envs["pc"]["STGUIADDRESS"]
+            (pc_world / "level.dat").write_text("new-level")
+            (pc_world / "region.mca").unlink()
+            pc_api.call("POST", "/rest/db/scan?folder=minecraft")
+            history = "/rest/folder/versions?folder=minecraft"
+            wait_until(lambda: {"level.dat", "region.mca"} <= lap_api.call("GET", history).keys())
+            env = envs["lap"]
+            assert (lap_world / "level.dat").read_text() == "new-level"
+            assert not (lap_world / "region.mca").exists()
+            run(homes["lap"], "restore", "minecraft", stdin="n\n", fail=True, extra_env=env)
+            assert not (lap_world / "region.mca").exists()
+            run(homes["lap"], "restore", "minecraft", stdin="restore\n", extra_env=env)
+            assert (lap_world / "region.mca").read_text() == "chunks-pc"
+            assert (lap_world / "level.dat").read_text() == "new-level"
+            run(homes["lap"], "restore", "minecraft", "level.dat", stdin="1\nrestore\n", extra_env=env)
+            assert (lap_world / "level.dat").read_text() == "seed-pc"
+            wait_until(lambda: (pc_world / "region.mca").is_file() and (pc_world / "level.dat").read_text() == "seed-pc")
+            assert (pc_world / "region.mca").read_text() == "chunks-pc"
+            assert not list(pc_world.glob("*.sync-conflict-*"))
             run(homes["lap"], "reset", "missing", fail=True, extra_env=envs["lap"])
         finally:
             for p in procs:
@@ -800,6 +1050,10 @@ def test_reset_recovers_marker_and_resyncs():
 if __name__ == "__main__":
     test_standby_status()
     test_local_pairing()
+    test_reconcile_and_reset()
+    test_direct_recovery_guards()
+    test_status_is_read_only()
+    test_watch_retries_unpaired_peers()
     test_archive_repair_and_retention()
     test_zstd_handoff_fork_rollback_guards()
     test_live_status()

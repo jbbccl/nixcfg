@@ -13,7 +13,7 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 
 ## 同步
 
-应用模块声明共享路径和忽略规则，[host/sync.nix](host/sync.nix) 指定参与主机。系统基于 EasyTier 私网 IP 自动发现并绑定对端（Syncthing 事件流长连接 + NetworkManager 联网与休眠唤醒触发，零轮询；重装换证自动换绑，移出 `hosts` 自动撤权）。Codex 在下次启动时补录同步来的会话。
+应用模块声明共享路径和忽略规则，[host/sync.nix](host/sync.nix) 指定参与主机。系统通过 EasyTier 私网 IP 自动配对，仅对尚未配对的主机定时重试。配齐后由 Syncthing 事件、联网和唤醒触发重检。重装换证会自动换绑，移出 `hosts` 会自动撤权。Codex 在下次启动时补录同步来的会话。
 
 用 `eznc` 查看 EasyTier 连接、对端信任状态与 Syncthing 同步进度。当前 `agy`、`codex`、`dsh`、`minecraft` 均默认为 `direct` 实时同步；如需防双端离线拼接，可在 [host/sync.nix](host/sync.nix) 为对应共享设置 `mode = "zstd"`，再用以下命令手工交接快照：
 
@@ -24,7 +24,14 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 | 在另一台机器接收 | `eznc pull <共享名>` |
 | 选定分支或回滚旧版 | `eznc pull <共享名> --choose <前缀>` |
 
-手工删除或替换同步目录（触发 `folder marker missing`）或需清空本机重拉时，运行 `eznc reset [共享名]` 重置本机索引、补齐 `.stfolder`/`.stignore` 并重连对端（不向对端广播删除）。
+`eznc pause <共享名>` 和 `eznc resume <共享名>` 只暂停或恢复本机该共享的同步。对 `zstd` 共享，两条命令控制快照目录的传输。遇到 `folder marker missing` 时用 `eznc reset [共享名]` 重建本机索引和目录标记。
+
+重拉直连存档前请关闭游戏，确认对端有完整副本。先用 `eznc pause minecraft` 暂停同步，移走旧目录，再运行 `eznc reset minecraft`。将旧目录中的 `.stversions`（如有）移回新目录后，运行 `eznc resume minecraft`。若删除已传到对端，请在收到删除的主机上恢复历史。
+
+| 直连存档操作 | 命令 |
+| --- | --- |
+| 预览并补回缺失文件各自的最近版本 | `eznc restore minecraft` |
+| 选择单个文件的历史版本 | `eznc restore minecraft level.dat` |
 
 [配置共享与快照说明](features/network/sync/README.md)
 
