@@ -6,7 +6,7 @@
   cfg = config.features.mihomo;
 in {
   imports = [
-    ./mihomo/__mihomo__.nix
+    ./mihomo/mihomo.nix
   ];
 
   config = lib.mkIf cfg.enable {
