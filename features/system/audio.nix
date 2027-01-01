@@ -20,6 +20,12 @@ in {
         alsa.enable = true;
         alsa.support32Bit = true;
         pulse.enable = true;
+        # 避免 SOF UCM 声卡持久化锁定单个 profile，导致插拔耳机无法自动切换
+        wireplumber.extraConfig."10-no-restore-profile" = {
+          "wireplumber.settings" = {
+            "device.restore-profile" = false;
+          };
+        };
       };
     }
 
