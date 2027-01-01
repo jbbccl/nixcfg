@@ -1,6 +1,5 @@
 import argparse
 import base64
-import concurrent.futures
 import fcntl
 import fnmatch
 import hashlib
@@ -23,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 
 AUTO_IGNORE = {".stfolder", ".stversions"}
+API_ERRORS = (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError)
 
 
 # --- 基础工具 ---
@@ -57,9 +57,11 @@ def print_rows(rows, indent=""):
         print(f"{indent}{head}  {row[-1]}".rstrip())
 
 
-# --- Syncthing API、自动配对与事件监听 ---
+# --- Syncthing API 客户端 ---
 
 class _UnbufferedResponse(http.client.HTTPResponse):
+    """禁用读缓冲，确保 select() 可准确感知事件流套接字可读。"""
+
     def __init__(self, sock, *args, **kwargs):
         super().__init__(sock, *args, **kwargs)
         self.fp.close()
@@ -114,12 +116,14 @@ class SyncthingAPI:
                     conn.close()
                 require(200 <= resp.status < 300, f"Syncthing HTTP {resp.status}: {path}")
                 return json.loads(raw) if raw else None
-            except (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError):
+            except API_ERRORS:
                 if attempt + 1 >= self.retries:
                     raise
                 self.api_key = None
                 time.sleep(0.25)
 
+
+# --- 对端证书探测与配置同步 ---
 
 def extract_ip(addr):
     return (addr.rsplit(":", 1)[0] if ":" in addr else addr).strip("[]")
@@ -134,30 +138,20 @@ def fetch_cert(addr, timeout=2):
     return ssl.get_server_certificate(split_peer(addr), timeout=timeout)
 
 
-def discover_id(api, addr, timeout=2, *, pem=None):
-    pem = pem or fetch_cert(addr, timeout=timeout)
+def discover_id(api, addr, timeout=2):
+    pem = fetch_cert(addr, timeout=timeout)
     raw = base64.b32encode(hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).digest()).decode().rstrip("=")
     res = api.call("GET", f"/rest/svc/deviceid?id={raw}")
     require(res and res.get("id"), "无法确认远端设备 ID")
     return res["id"]
 
 
-def discover_peers(api, peers_to_probe, timeout=2):
-    if not peers_to_probe:
-        return {}
-    pems = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(peers_to_probe), 8)) as pool:
-        futs = {pool.submit(fetch_cert, ip, timeout): (host, ip) for host, ip in peers_to_probe.items()}
-        for fut, (host, ip) in futs.items():
-            try:
-                pems[host] = (ip, fut.result())
-            except (OSError, ValueError):
-                pass
+def discover_peers(api, peers, timeout=2):
     found = {}
-    for host, (ip, pem) in pems.items():
+    for host, addr in peers.items():
         try:
-            found[host] = discover_id(api, ip, timeout=timeout, pem=pem)
-        except (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError):
+            found[host] = discover_id(api, addr, timeout=timeout)
+        except API_ERRORS:
             pass
     return found
 
@@ -194,11 +188,12 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
             if d["deviceID"] != my_id and not d.get("introducedBy") and d.get("name") in cfg["peers"]:
                 by_name.setdefault(d["name"], d)
 
+        # 1. 探测未连接或未配对的对端，生成目标设备表
         full_reconcile = discovered is None
         if full_reconcile:
             try:
                 conns = (api.call("GET", "/rest/system/connections") or {}).get("connections", {})
-            except (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError):
+            except API_ERRORS:
                 conns = {}
             to_probe = {
                 h: ip for h, ip in cfg["peers"].items()
@@ -211,7 +206,7 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
         for host, peer_addr in cfg["peers"].items():
             live_id = discovered.get(host)
             if live_id and live_id != my_id:
-                dev = dict(by_id[live_id]) if live_id in by_id else {"deviceID": live_id}
+                dev = dict(by_id.get(live_id, {"deviceID": live_id}))
                 key = live_id
             elif host in by_name:
                 dev = dict(by_name[host])
@@ -229,6 +224,7 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
             paired[host] = key
             devices[key] = dev
 
+        # 2. 对齐托管目录（保留非托管目录和手动暂停状态）
         managed_file = lock_dir / "managed-folders"
         previous = set(managed_file.read_text().splitlines()) if managed_file.exists() else set()
         managed = previous | set(cfg["managed"])
@@ -236,10 +232,11 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
         initialize = {}
         existing = {f["id"]: f for f in orig_folders}
         folders = {fid: f for fid, f in existing.items() if fid not in managed}
+
         for fid, s in cfg["shares"].items():
             folder = dict(existing.get(fid, {"id": fid, "label": fid}))
-            versioning = dict(folder.get("versioning") or {})
-            versioning.update(type="staggered", params={"cleanInterval": "3600", "maxAge": "2592000"})
+            versioning = {**(folder.get("versioning") or {}),
+                          "type": "staggered", "params": {"cleanInterval": "3600", "maxAge": "2592000"}}
             folder_path = home / s["path"]
             folder.update(path=str(folder_path), type="sendreceive", fsWatcherDelayS=30, versioning=versioning)
             if fid in reset or fid not in existing:
@@ -248,6 +245,7 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
                 initialize[fid] = folder_path, s["ignorePatterns"]
             elif full_reconcile and not folder.get("paused") and (folder_path / ".stfolder").is_dir():
                 write_stignore(folder_path, s["ignorePatterns"])
+
             members = {m["deviceID"]: m for m in folder.get("devices") or []}
             allowed = {my_id: members.get(my_id, {"deviceID": my_id})}
             for name in s["hosts"]:
@@ -260,6 +258,7 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
                 folder["devices"] = list(allowed.values())
             folders[fid] = folder
 
+        # 3. 落盘目录标记并提交变更
         if reset:
             # 先移除旧索引再补标记，避免把清空的目录当作本机删除。
             remaining = [f for f in orig_folders if f["id"] not in initialize]
@@ -276,6 +275,200 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
             tmp.write_text("\n".join(sorted(current)))
             tmp.replace(managed_file)
         return paired
+
+
+# --- 后台事件监听与自动配对 ---
+
+def watch(home, cfg, *, delays=(3, 9)):
+    if not cfg["shares"] or not cfg["peers"]:
+        return 0
+    r_fd, w_fd = os.pipe()
+    os.set_blocking(r_fd, False)
+    os.set_blocking(w_fd, False)
+    prev = {}
+
+    def wake(_sig, _frame):
+        try:
+            os.write(w_fd, b"\x01")
+        except OSError:
+            pass
+
+    def drain():
+        try:
+            while os.read(r_fd, 4096):
+                pass
+        except BlockingIOError:
+            pass
+
+    def pair_peers(peers):
+        nonlocal paired
+        if found := discover_peers(api, peers):
+            paired = configure(api, home, cfg, my_id, discovered=found)
+
+    def pair_addrs(addrs):
+        ips = {extract_ip(a) for a in addrs if a}
+        if ips:
+            pair_peers({h: addr for h, addr in cfg["peers"].items() if split_peer(addr)[0] in ips})
+
+    def probe_burst():
+        api = SyncthingAPI(home, retries=40)
+        for idx, delay in enumerate((0, *delays)):
+            if idx and select.select([r_fd], [], [], delay)[0]:
+                drain()
+            my_id = api.call("GET", "/rest/system/status")["myID"]
+            paired = configure(api, home, cfg, my_id)
+            conns = (api.call("GET", "/rest/system/connections") or {}).get("connections", {})
+            if all((did := paired.get(h)) and conns.get(did, {}).get("connected") for h in cfg["peers"]):
+                break
+        return api, my_id, paired
+
+    if threading.current_thread() is threading.main_thread():
+        prev = {sig: signal.signal(sig, wake) for sig in (signal.SIGUSR1, signal.SIGHUP)}
+
+    events_filter = "PendingDevicesChanged,DeviceRejected"
+    try:
+        while True:
+            try:
+                # 1. 启动或被外部信号唤醒时快速探测并处理待配对队列
+                api, my_id, paired = probe_burst()
+                events = api.call("GET", f"/rest/events?limit=1&events={events_filter}&timeout=0") or []
+                last_id = events[-1]["id"] if events else 0
+                pending = api.call("GET", "/rest/cluster/pending/devices") or {}
+                pair_addrs(v.get("address") for v in pending.values() if isinstance(v, dict))
+
+                # 2. 长连接监听事件；未配对对端按 30s -> 300s 退避重试，配齐后仅靠事件/信号触发
+                retry = 30
+                retry_at = time.monotonic() + retry
+                while True:
+                    missing = {h: addr for h, addr in cfg["peers"].items() if h not in paired}
+                    wait = retry_at - time.monotonic() if missing else 3610
+                    if wait <= 0:
+                        pair_peers(missing)
+                        retry = min(300, retry * 2)
+                        retry_at = time.monotonic() + retry
+                        continue
+                    conn = api.open_get(f"/rest/events?since={last_id}&events={events_filter}&timeout=3600", timeout=3610)
+                    resp = None
+                    try:
+                        resp = conn.getresponse()
+                        require(200 <= resp.status < 300, f"Syncthing HTTP {resp.status}: /rest/events")
+                        readable, _, _ = select.select([conn.sock, r_fd], [], [], wait)
+                        if r_fd in readable:
+                            drain()
+                            break
+                        if conn.sock not in readable:
+                            continue
+                        raw = resp.read()
+                    finally:
+                        if resp is not None:
+                            resp.close()
+                        conn.close()
+                    if evs := (json.loads(raw) if raw else []):
+                        last_id = evs[-1]["id"]
+                        addrs = []
+                        for ev in evs:
+                            data = ev.get("data") or {}
+                            addrs.append(data.get("address"))
+                            addrs.extend((x or {}).get("address") for x in data.get("added") or [])
+                        pair_addrs(addrs)
+            except API_ERRORS:
+                time.sleep(1)
+    finally:
+        for sig, handler in prev.items():
+            signal.signal(sig, handler)
+        os.close(r_fd)
+        os.close(w_fd)
+
+
+# --- 运维命令（状态 / 暂停 / 重置 / 历史恢复） ---
+
+def cmd_status(home, cfg):
+    rc = 0
+    print("[EasyTier]")
+    et = subprocess.run(["easytier-cli", "peer"], capture_output=True, text=True)
+    if et.returncode == 0:
+        print(et.stdout.rstrip())
+    else:
+        print(f"未连接 ({(et.stderr or et.stdout or '未知错误').strip().splitlines()[0]})")
+        rc = 1
+
+    print("\n[Syncthing]")
+    if not cfg["shares"]:
+        print("未启动（本机没有启用的同步资源）")
+        return rc
+
+    try:
+        api = SyncthingAPI(home)
+        my_id = api.call("GET", "/rest/system/status")["myID"]
+        conns = api.call("GET", "/rest/system/connections").get("connections", {})
+        devs, by_name = {}, {}
+        for d in api.call("GET", "/rest/config/devices"):
+            if d["deviceID"] == my_id:
+                continue
+            name = d.get("name")
+            devs[d["deviceID"]] = name or d["deviceID"][:7]
+            if name:
+                by_name.setdefault(name, d["deviceID"])
+
+        # 对端连接状态
+        peer_rows = []
+        for host, ip in cfg["peers"].items():
+            if did := by_name.get(host):
+                state = "online" if conns.get(did, {}).get("connected") else "offline"
+                peer_rows.append((host, ip, state, did[:7]))
+            else:
+                peer_rows.append((host, ip, "pending", "待上线自动配对"))
+        if peer_rows:
+            print("Peers:")
+            print_rows(peer_rows, indent="  ")
+            print()
+
+        # 目录同步状态
+        folders = api.call("GET", "/rest/config/folders") or []
+        stats = api.call("GET", "/rest/stats/folder") or {}
+        print("Folders:")
+        if not folders:
+            print("  (无同步目录)")
+            return rc
+
+        folder_rows = []
+        for f in folders:
+            fid = f["id"]
+            if f.get("paused"):
+                folder_rows.append((fid, "local", "Paused"))
+                continue
+            st = api.call("GET", f"/rest/db/status?folder={quote(fid)}")
+            err = st.get("invalid") or st.get("error") or (f"pullErrors={st['pullErrors']}" if st.get("pullErrors") else "")
+            synced = fmt_time((stats.get(fid, {}).get("lastFile") or {}).get("at"))
+            if err:
+                summary = f"ERROR ({err})"
+            elif st.get("state") == "idle" and st.get("needTotalItems", 0) == 0:
+                tail = f", sync {synced}" if synced else ""
+                summary = f"Up to Date ({st.get('localFiles', 0)} files{tail})"
+            else:
+                summary = f"{st.get('state')} (need {st.get('needTotalItems', 0)} items, {fmt_bytes(st.get('needBytes', 0))})"
+            folder_rows.append((fid, "local", summary))
+
+            for d in f.get("devices", []):
+                did = d["deviceID"]
+                if did == my_id:
+                    continue
+                comp = api.call("GET", f"/rest/db/completion?folder={quote(fid)}&device={quote(did)}")
+                state = "online" if conns.get(did, {}).get("connected") else "offline"
+                need = comp.get("needItems", 0) + comp.get("needDeletes", 0)
+                if state == "online" and comp.get("remoteState") == "unknown":
+                    detail = "syncing index (remote unknown)"
+                elif need == 0 and comp.get("needBytes", 0) == 0:
+                    detail = "Up to Date (100%)"
+                else:
+                    detail = f"{comp.get('completion', 0.0):.1f}% ({fmt_bytes(comp.get('needBytes', 0))}, {need} items pending)"
+                folder_rows.append((f"  {devs.get(did, did[:7])}", state, detail))
+        print_rows(folder_rows, indent="  ")
+    except Exception as exc:
+        print(f"状态查询失败: {exc}")
+        rc = 1
+
+    return rc
 
 
 def cmd_reset(args, home, cfg):
@@ -328,6 +521,7 @@ def restore_versions(api, home, ident, share, filename):
         require(stat.S_ISREG(st.st_mode), f"恢复目标不是普通文件: {name!r}")
         return st.st_ino, st.st_size, st.st_mtime_ns
 
+    # 1. 筛选可恢复的历史版本并让用户确认
     check_folder()
     history = api.call("GET", url, timeout=60) or {}
     selected, before = {}, {}
@@ -355,17 +549,20 @@ def restore_versions(api, home, ident, share, filename):
     require(selected, "没有匹配的可恢复文件。请在接收删除的主机尝试，或指定要回滚的相对文件路径")
     print(f"将恢复 {len(selected)} 个文件并同步到对端。逐文件历史可能来自不同时间，请先关闭应用。")
     require(input("输入 restore 继续: ").strip() == "restore", "已取消")
-    # Syncthing 先归档当前文件，避免同秒的归档名覆盖待恢复版本。
+
+    # 2. Syncthing 先归档当前文件，避免同秒归档名覆盖待恢复版本
     if filename and before[filename] is not None:
         now = time.time()
         if any(int(datetime.fromisoformat(v["versionTime"]).timestamp()) == int(now) for v in history[filename]):
             time.sleep(int(now) + 1 - now)
+
+    # 3. 加锁二次校验后执行恢复，并刷新 mtime 与触发扫描
     with pair_lock(home):
         check_folder()
         require(all(local_file(name) == before[name] for name in selected), "确认期间本地文件发生变化，已中止")
         try:
             errors = api.call("POST", url, selected, timeout=120) or {}
-        except (OSError, http.client.HTTPException, ValueError) as exc:
+        except API_ERRORS as exc:
             raise ValueError(f"恢复结果未确认，请先核对本机文件再重试: {exc}") from exc
         # 重建索引后，归档的旧修改时间可能让对端的删除记录胜出。
         for name in selected.keys() - errors.keys():
@@ -373,197 +570,11 @@ def restore_versions(api, home, ident, share, filename):
         if errors:
             raise ValueError("部分文件可能已恢复，请核对结果。失败项:\n" +
                              "\n".join(f"{name!r}: {err}" for name, err in errors.items()))
-        try_rescan(home, ident)
+        try:
+            api.call("POST", f"/rest/db/scan?folder={quote(ident)}", timeout=3)
+        except API_ERRORS:
+            pass
     print(f"已恢复 {len(selected)} 个文件")
-
-
-def watch(home, cfg, *, delays=(3, 9)):
-    if not cfg["shares"] or not cfg["peers"]:
-        return 0
-    r_fd, w_fd = os.pipe()
-    os.set_blocking(r_fd, False)
-    os.set_blocking(w_fd, False)
-    prev = {}
-
-    def wake(_sig, _frame):
-        try:
-            os.write(w_fd, b"\x01")
-        except OSError:
-            pass
-
-    def drain():
-        try:
-            while os.read(r_fd, 4096):
-                pass
-        except BlockingIOError:
-            pass
-
-    def pair_peers(peers):
-        nonlocal paired
-        if found := discover_peers(api, peers):
-            paired = configure(api, home, cfg, my_id, discovered=found)
-
-    def pair_addrs(addrs):
-        ips = {extract_ip(a) for a in addrs if a}
-        if ips:
-            pair_peers({h: addr for h, addr in cfg["peers"].items() if split_peer(addr)[0] in ips})
-
-    def probe_burst():
-        for idx, delay in enumerate((0, *delays)):
-            if idx:
-                if select.select([r_fd], [], [], delay)[0]:
-                    drain()
-            api = SyncthingAPI(home, retries=40)
-            my_id = api.call("GET", "/rest/system/status")["myID"]
-            paired = configure(api, home, cfg, my_id)
-            conns = (api.call("GET", "/rest/system/connections") or {}).get("connections", {})
-            if all((did := paired.get(h)) and conns.get(did, {}).get("connected") for h in cfg["peers"]):
-                break
-        return api, my_id, paired
-
-    if threading.current_thread() is threading.main_thread():
-        prev = {sig: signal.signal(sig, wake) for sig in (signal.SIGUSR1, signal.SIGHUP)}
-
-    events_filter = "PendingDevicesChanged,DeviceRejected"
-    try:
-        while True:
-            try:
-                api, my_id, paired = probe_burst()
-                events = api.call("GET", f"/rest/events?limit=1&events={events_filter}&timeout=0") or []
-                last_id = events[-1]["id"] if events else 0
-                pending = api.call("GET", "/rest/cluster/pending/devices") or {}
-                pair_addrs(v.get("address") for v in pending.values() if isinstance(v, dict))
-
-                retry = 30
-                retry_at = time.monotonic() + retry
-                while True:
-                    missing = {h: addr for h, addr in cfg["peers"].items() if h not in paired}
-                    wait = retry_at - time.monotonic() if missing else 3610
-                    if wait <= 0:
-                        pair_peers(missing)
-                        retry = min(300, retry * 2)
-                        retry_at = time.monotonic() + retry
-                        continue
-                    conn = api.open_get(f"/rest/events?since={last_id}&events={events_filter}&timeout=3600", timeout=3610)
-                    resp = None
-                    try:
-                        resp = conn.getresponse()
-                        require(200 <= resp.status < 300, f"Syncthing HTTP {resp.status}: /rest/events")
-                        readable, _, _ = select.select([conn.sock, r_fd], [], [], wait)
-                        if r_fd in readable:
-                            drain()
-                            break
-                        if conn.sock not in readable:
-                            continue
-                        raw = resp.read()
-                    finally:
-                        if resp is not None:
-                            resp.close()
-                        conn.close()
-                    if evs := (json.loads(raw) if raw else []):
-                        last_id = evs[-1]["id"]
-                        addrs = []
-                        for ev in evs:
-                            data = ev.get("data") or {}
-                            addrs.append(data.get("address"))
-                            addrs.extend((x or {}).get("address") for x in data.get("added") or [])
-                        pair_addrs(addrs)
-            except (OSError, http.client.HTTPException, ET.ParseError, json.JSONDecodeError, ValueError):
-                time.sleep(1)
-    finally:
-        for sig, handler in prev.items():
-            signal.signal(sig, handler)
-        os.close(r_fd)
-        os.close(w_fd)
-
-
-def try_rescan(home, folder_id):
-    try:
-        SyncthingAPI(home).call("POST", f"/rest/db/scan?folder={quote(folder_id)}", timeout=3)
-    except Exception:
-        pass
-
-
-def cmd_status(home, cfg):
-    rc = 0
-    print("[EasyTier]")
-    et = subprocess.run(["easytier-cli", "peer"], capture_output=True, text=True)
-    if et.returncode == 0:
-        print(et.stdout.rstrip())
-    else:
-        print(f"未连接 ({(et.stderr or et.stdout or '未知错误').strip().splitlines()[0]})")
-        rc = 1
-
-    print("\n[Syncthing]")
-    if not cfg["shares"]:
-        print("未启动（本机没有启用的同步资源）")
-    else:
-        try:
-            api = SyncthingAPI(home)
-            my_id = api.call("GET", "/rest/system/status")["myID"]
-            conns = api.call("GET", "/rest/system/connections").get("connections", {})
-            raw_devs = [d for d in api.call("GET", "/rest/config/devices") if d["deviceID"] != my_id]
-            devs = {d["deviceID"]: d.get("name") or d["deviceID"][:7] for d in raw_devs}
-            by_name = {}
-            for d in raw_devs:
-                if d.get("name"):
-                    by_name.setdefault(d["name"], d["deviceID"])
-            peer_rows = []
-            for host, ip in cfg["peers"].items():
-                if did := by_name.get(host):
-                    state = "online" if conns.get(did, {}).get("connected") else "offline"
-                    peer_rows.append((host, ip, state, did[:7]))
-                else:
-                    peer_rows.append((host, ip, "pending", "待上线自动配对"))
-            if peer_rows:
-                print("Peers:")
-                print_rows(peer_rows, indent="  ")
-                print()
-
-            folders = api.call("GET", "/rest/config/folders") or []
-            stats = api.call("GET", "/rest/stats/folder") or {}
-            print("Folders:")
-            if not folders:
-                print("  (无同步目录)")
-            else:
-                folder_rows = []
-                for f in folders:
-                    fid = f["id"]
-                    if f.get("paused"):
-                        folder_rows.append((fid, "local", "Paused"))
-                        continue
-                    st = api.call("GET", f"/rest/db/status?folder={quote(fid)}")
-                    err = st.get("invalid") or st.get("error") or (f"pullErrors={st['pullErrors']}" if st.get("pullErrors") else "")
-                    synced = fmt_time((stats.get(fid, {}).get("lastFile") or {}).get("at"))
-                    if err:
-                        summary = f"ERROR ({err})"
-                    elif st.get("state") == "idle" and st.get("needTotalItems", 0) == 0:
-                        tail = f", sync {synced}" if synced else ""
-                        summary = f"Up to Date ({st.get('localFiles', 0)} files{tail})"
-                    else:
-                        summary = f"{st.get('state')} (need {st.get('needTotalItems', 0)} items, {fmt_bytes(st.get('needBytes', 0))})"
-                    folder_rows.append((fid, "local", summary))
-                    for d in f.get("devices", []):
-                        did = d["deviceID"]
-                        if did == my_id:
-                            continue
-                        comp = api.call("GET", f"/rest/db/completion?folder={quote(fid)}&device={quote(did)}")
-                        state = "online" if conns.get(did, {}).get("connected") else "offline"
-                        need = comp.get("needItems", 0) + comp.get("needDeletes", 0)
-                        name = devs.get(did, did[:7])
-                        if state == "online" and comp.get("remoteState") == "unknown":
-                            detail = "syncing index (remote unknown)"
-                        elif need == 0 and comp.get("needBytes", 0) == 0:
-                            detail = "Up to Date (100%)"
-                        else:
-                            detail = f"{comp.get('completion', 0.0):.1f}% ({fmt_bytes(comp.get('needBytes', 0))}, {need} items pending)"
-                        folder_rows.append((f"  {name}", state, detail))
-                print_rows(folder_rows, indent="  ")
-        except Exception as exc:
-            print(f"状态查询失败: {exc}")
-            rc = 1
-
-    return rc
 
 
 # --- CLI 入口 ---
@@ -576,8 +587,7 @@ def main():
     sub.add_parser("status")
     sub.add_parser("_configure")
     sub.add_parser("_watch")
-    p = sub.add_parser("reset", help="重置本机目录索引并重连对端")
-    p.add_argument("id", nargs="?")
+    sub.add_parser("reset", help="重置本机目录索引并重连对端").add_argument("id", nargs="?")
     for name, desc in (("pause", "暂停指定共享的同步"), ("resume", "恢复指定共享的同步")):
         sub.add_parser(name, help=desc).add_argument("id")
     p = sub.add_parser("restore", help="补回直连共享缺失文件，或选择单个文件的历史版本")
@@ -608,7 +618,7 @@ def main():
         else:
             set_paused(api, home, args.id, args.cmd == "pause")
         return 0
-    except (OSError, ValueError, EOFError, ET.ParseError, http.client.HTTPException) as exc:
+    except (*API_ERRORS, EOFError) as exc:
         print(f"Syncthing: {exc}", file=sys.stderr)
         return 1
 

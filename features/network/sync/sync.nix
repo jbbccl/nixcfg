@@ -10,21 +10,22 @@
   cfg = config.features.sync;
   user = config.users.users.${username};
 
-  # 本机参与的共享与对端
+  # --- 共享范围与路径校验 ---
+
   localShares = lib.filterAttrs (_: s: lib.elem hostName s.hosts) cfg.shares;
   sharePeers = s: lib.filter (n: n != hostName && cfg.peers ? ${n}) (lib.unique s.hosts);
   peers = lib.getAttrs (lib.unique (lib.concatMap sharePeers (builtins.attrValues localShares))) cfg.peers;
   ready = localShares != {};
   hasPeers = ready && peers != {};
-  etDevice = config.services.easytier.instances.default.extraSettings.flags.dev_name or "";
 
-  # 路径安全与冲突校验
   safePath = p: p != null && lib.all (x: !lib.elem x ["" "." ".."]) (lib.splitString "/" p);
   reserved = [".local/state/easync" ".local/state/syncthing"];
   allPaths = reserved ++ lib.filter (p: p != null) (lib.mapAttrsToList (_: s: s.path) localShares);
   noOverlap =
     lib.lists.allUnique allPaths
     && !(lib.any (a: lib.any (b: lib.hasPrefix "${a}/" b) allPaths) allPaths);
+
+  # --- CLI 与运行时配置 ---
 
   easyncConfig = pkgs.writeText "easync.json" (builtins.toJSON {
     inherit peers;
@@ -38,6 +39,14 @@
     export PATH=${lib.makeBinPath [pkgs.coreutils pkgs.easytier]}
     exec ${lib.getExe pkgs.python3} ${./easync.py} ${easyncConfig} "$@"
   '';
+
+  etDevice = config.services.easytier.instances.default.extraSettings.flags.dev_name or "";
+  ipFilter = {
+    IPAddressDeny = "any";
+    IPAddressAllow = ["localhost"] ++ builtins.attrValues peers;
+  };
+  sleepTargets = ["suspend.target" "hibernate.target" "hybrid-sleep.target" "suspend-then-hibernate.target"];
+  reloadAutopair = "${pkgs.systemd}/bin/systemctl reload --no-block syncthing-autopair.service 2>/dev/null || true";
 in {
   options.features.sync = {
     enable = lib.mkEnableOption "EasyTier 私网下通过 Syncthing 同步";
@@ -85,7 +94,8 @@ in {
       }
     ];
 
-    # Syncthing 服务与私网隔离
+    # --- Syncthing 服务与私网隔离 ---
+
     services.syncthing = lib.mkIf ready {
       enable = true;
       overrideDevices = false;
@@ -107,12 +117,14 @@ in {
       postStart = "${lib.getExe easync} _configure";
     };
     systemd.services.syncthing = lib.mkIf ready {
-      serviceConfig = {
-        UMask = "0077";
-        IPAddressDeny = "any";
-        IPAddressAllow = ["localhost"] ++ builtins.attrValues peers;
-      };
+      serviceConfig = {UMask = "0077";} // ipFilter;
     };
+    features = lib.optionalAttrs (options ? features.easytier) {
+      easytier.allowedTCPPorts = lib.optional ready 22000;
+    };
+
+    # --- 自动配对与系统触发（联网 / 唤醒） ---
+
     systemd.services.syncthing-autopair = lib.mkIf hasPeers {
       description = "Syncthing EasyTier auto-pairing watcher";
       after =
@@ -121,27 +133,25 @@ in {
       bindsTo = ["syncthing.service"];
       wantedBy = ["syncthing.service"];
       restartTriggers = [easyncConfig];
-      serviceConfig = {
-        User = username;
-        Group = user.group;
-        UMask = "0077";
-        ExecStart = "${lib.getExe easync} _watch";
-        ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
-        Restart = "on-failure";
-        RestartSec = 2;
-        IPAddressDeny = "any";
-        IPAddressAllow = ["localhost"] ++ builtins.attrValues peers;
-      };
+      serviceConfig =
+        {
+          User = username;
+          Group = user.group;
+          UMask = "0077";
+          ExecStart = "${lib.getExe easync} _watch";
+          ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
+          Restart = "on-failure";
+          RestartSec = 2;
+        }
+        // ipFilter;
     };
     systemd.services.syncthing-autopair-resume = lib.mkIf hasPeers {
       description = "Trigger Syncthing auto-pair check on resume";
-      after = ["suspend.target" "hibernate.target" "hybrid-sleep.target" "suspend-then-hibernate.target"];
-      wantedBy = ["suspend.target" "hibernate.target" "hybrid-sleep.target" "suspend-then-hibernate.target"];
+      after = sleepTargets;
+      wantedBy = sleepTargets;
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = pkgs.writeShellScript "easync-autopair-resume" ''
-          ${pkgs.systemd}/bin/systemctl reload --no-block syncthing-autopair.service 2>/dev/null || true
-        '';
+        ExecStart = pkgs.writeShellScript "easync-autopair-resume" reloadAutopair;
       };
     };
     networking.networkmanager.dispatcherScripts = lib.mkIf hasPeers [
@@ -149,14 +159,11 @@ in {
         source = pkgs.writeShellScript "easync-autopair-nm" ''
           if [ "$2" = "up" ] || [ "$2" = "connectivity-change" ]; then
             if [ "$1" != "lo" ] && [ "$1" != ${lib.escapeShellArg etDevice} ]; then
-              ${pkgs.systemd}/bin/systemctl reload --no-block syncthing-autopair.service 2>/dev/null || true
+              ${reloadAutopair}
             fi
           fi
         '';
       }
     ];
-    features = lib.optionalAttrs (options ? features.easytier) {
-      easytier.allowedTCPPorts = lib.optional ready 22000;
-    };
   };
 }
