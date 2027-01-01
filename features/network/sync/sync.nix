@@ -19,19 +19,18 @@
   etDevice = config.services.easytier.instances.default.extraSettings.flags.dev_name or "";
 
   # 路径安全与冲突校验
-  folderId = id: s: if s.mode == "zstd" then "easync-${id}" else id;
   safePath = p: p != null && lib.all (x: !lib.elem x ["" "." ".."]) (lib.splitString "/" p);
-  reserved = [".local/share/easync" ".local/state/easync" ".local/state/syncthing"];
+  reserved = [".local/state/easync" ".local/state/syncthing"];
   allPaths = reserved ++ lib.filter (p: p != null) (lib.mapAttrsToList (_: s: s.path) localShares);
   noOverlap =
     lib.lists.allUnique allPaths
     && !(lib.any (a: lib.any (b: lib.hasPrefix "${a}/" b) allPaths) allPaths);
 
   easyncConfig = pkgs.writeText "easync.json" (builtins.toJSON {
-    inherit hostName peers;
+    inherit peers;
     managed = builtins.attrNames cfg.shares;
     shares = lib.mapAttrs (_: s: {
-      inherit (s) mode path ignorePatterns keep;
+      inherit (s) path ignorePatterns;
       hosts = sharePeers s;
     }) localShares;
   });
@@ -46,10 +45,6 @@ in {
       default = {};
       type = lib.types.attrsOf (lib.types.submodule {
         options = {
-          mode = lib.mkOption {
-            type = lib.types.enum ["direct" "zstd"];
-            default = "direct";
-          };
           path = lib.mkOption {
             type = lib.types.nullOr lib.types.nonEmptyStr;
             default = null;
@@ -61,10 +56,6 @@ in {
           ignorePatterns = lib.mkOption {
             type = lib.types.listOf lib.types.str;
             default = [];
-          };
-          keep = lib.mkOption {
-            type = lib.types.ints.positive;
-            default = 5;
           };
         };
       });
@@ -83,10 +74,6 @@ in {
       {
         assertion = lib.all (id: builtins.match "[a-zA-Z0-9][a-zA-Z0-9_-]*" id != null) (builtins.attrNames cfg.shares);
         message = "Invalid sync share ID";
-      }
-      {
-        assertion = lib.lists.allUnique (lib.mapAttrsToList folderId localShares);
-        message = "Generated sync folder IDs must be unique";
       }
       {
         assertion = lib.all (s: safePath s.path) (builtins.attrValues localShares);

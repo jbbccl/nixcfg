@@ -73,7 +73,6 @@ self: let
         enable = true;
         shares.codex.hosts = ["test" "pc"];
         shares.world = {
-          mode = lib.mkDefault "zstd";
           path = "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
           hosts = ["test" "pc" "hjl" "pending"];
           ignorePatterns = ["session.lock"];
@@ -83,18 +82,11 @@ self: let
     extra
   ]).config;
   sync = mkSync {features.sync.peers = testPeers;};
-  directWorld = mkSync {
-    features.sync = {
-      peers = testPeers;
-      shares.world.mode = "direct";
-    };
-  };
   unpaired = mkSync {};
   empty = mkSync {features.sync.shares = lib.mkForce {};};
-  collision = mkSync {features.sync.shares.easync-world = {hosts = ["test"]; path = "other";};};
   badPath = mkSync {features.sync.shares.world.path = lib.mkForce "../escape";};
   badOverlap = mkSync {features.sync.shares.parent = {path = "Game/Mite"; hosts = ["test" "pc"];};};
-  badReserved = mkSync {features.sync.shares.world.path = lib.mkForce ".local/share/easync/foo";};
+  badReserved = mkSync {features.sync.shares.world.path = lib.mkForce ".local/state/easync/foo";};
   badMissingPath = mkSync {features.sync.shares.orphan.hosts = ["test" "pc"];};
   mkPerHost = name: (self.lib.mkSystem name [
     self.nixosModules.common
@@ -148,8 +140,8 @@ in
   assert !(lib.elem 25565 manual.networking.firewall.allowedTCPPorts);
   assert !(lib.elem 25565 manual.networking.firewall.allowedUDPPorts);
   assert !dev.services.syncthing.enable && !iso.config.features.sync.enable;
-  assert assertionsPass sync && assertionsPass directWorld && assertionsPass unpaired;
-  assert !(assertionsPass collision) && !(assertionsPass badPath);
+  assert assertionsPass sync && assertionsPass unpaired;
+  assert !(assertionsPass badPath);
   assert !(assertionsPass badOverlap) && !(assertionsPass badReserved) && !(assertionsPass badMissingPath);
   assert assertionsPass perHostTest && perHostTest.features.sync.shares.world.path == "Games/saves/my-world";
   assert assertionsPass perHostPc && perHostPc.features.sync.shares.world.path == "Game/Mite/saves/float copy";
@@ -158,9 +150,9 @@ in
   assert unpaired.services.syncthing.enable && unpaired.systemd.services.syncthing.serviceConfig.IPAddressAllow == ["localhost"];
   assert !empty.services.syncthing.enable && !(empty.networking.firewall.interfaces ? easytier0);
   assert !(unpaired.sops.secrets ? syncthing-key);
-  assert sync.features.sync.shares.agy.path == ".gemini/antigravity-cli/conversations" && sync.features.sync.shares.agy.mode == "direct" && lib.elem "*-shm" sync.features.sync.shares.agy.ignorePatterns;
-  assert sync.features.sync.shares.agy-annotations.path == ".gemini/antigravity-cli/annotations" && sync.features.sync.shares.agy-annotations.mode == "direct";
-  assert sync.features.sync.shares.codex.path == ".codex/sessions" && sync.features.sync.shares.codex.mode == "direct";
+  assert sync.features.sync.shares.agy.path == ".gemini/antigravity-cli/conversations" && lib.elem "*-shm" sync.features.sync.shares.agy.ignorePatterns;
+  assert sync.features.sync.shares.agy-annotations.path == ".gemini/antigravity-cli/annotations";
+  assert sync.features.sync.shares.codex.path == ".codex/sessions";
   assert hasPkg "codex-wrapped" offline && !(offline.sops.secrets ? api-key-env);
   assert sync.features.sync.shares.dsh.path == ".dsh/sessions" && sync.features.sync.shares.dsh.hosts == [];
   assert sync.services.syncthing.enable;
@@ -174,8 +166,7 @@ in
   assert sync.networking.networkmanager.dispatcherScripts != [];
   assert sync.services.syncthing.configDir == "/home/e/.local/state/syncthing";
   assert hasPkg "eznc" sync && hasPkg "eznc" unpaired && !(hasPkg "syncctl" sync);
-  assert directWorld.features.sync.shares.world.mode == "direct";
-  assert directWorld.features.sync.shares.world.ignorePatterns == ["session.lock"];
+  assert sync.features.sync.shares.world.ignorePatterns == ["session.lock"];
   assert lap.features.sync.peers == {hjl = "10.144.144.3"; pc = "10.144.144.1";};
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
@@ -184,7 +175,6 @@ in
   assert lap.features.sync.shares.ludusavi.hosts == ["lap" "pc"];
   assert lap.features.sync.shares.ludusavi.path == ".local/share/ludusavi/backups";
   assert ludusavi.backup.path == "${backups}/lap" && ludusavi.restore.path == ludusavi.backup.path;
-  assert lap.features.sync.shares.minecraft.mode == "direct";
   assert lap.features.sync.shares.minecraft.path == "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
   assert lap.features.sync.shares.minecraft.ignorePatterns == ["session.lock"];
   assert lap.features.sync.shares.minecraft.hosts == ["lap" "pc" "hjl"];

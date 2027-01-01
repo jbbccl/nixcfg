@@ -42,20 +42,17 @@ def ensure_tools():
 TOOL_PATH = ensure_tools()
 
 
-def write_cfg(home, *, host, shares=None, peers=None, keep=3):
+def write_cfg(home, *, shares=None, peers=None):
     if shares is None:
         shares = {
             "minecraft": {
-                "mode": "zstd",
                 "path": "Game/world",
                 "hosts": ["pc", "hjl"],
                 "ignorePatterns": ["session.lock"],
-                "keep": keep,
             }
         }
     cfg = home / "easync.json"
     cfg.write_text(json.dumps({
-        "hostName": host,
         "peers": peers or {},
         "managed": list(shares),
         "shares": shares,
@@ -105,12 +102,6 @@ def free_port(ip="127.0.0.1"):
         return s.getsockname()[1]
 
 
-def sync_stores(src, dst):
-    s = ".local/share/easync"
-    if (src / s).exists():
-        shutil.copytree(src / s, dst / s, dirs_exist_ok=True)
-
-
 # --- 状态与配对测试 ---
 
 def test_standby_status():
@@ -118,12 +109,12 @@ def test_standby_status():
         home = Path(tmp) / "lap"
         home.mkdir()
         stub_et(home, ok=True)
-        write_cfg(home, host="lap", shares={})
+        write_cfg(home, shares={})
         out = run(home)
         assert "10.144.144.1" in out and "没有启用的同步资源" in out
         assert easync.watch(home, json.loads((home / "easync.json").read_text())) == 0
-        for removed in (("id",), ("pair", "pc"), ("unpair", "pc")):
-            run(home, *removed, fail=True)
+        for removed in (("id",), ("pair", "pc"), ("unpair", "pc"), ("push",), ("pull",), ("list",)):
+            assert "usage: eznc" in run(home, *removed, fail=True)
 
         stub_et(home, ok=False)
         out = run(home, fail=True)
@@ -135,8 +126,8 @@ def test_local_pairing():
         "peers": {"pc": "192.0.2.1", "hjl": "192.0.2.3"},
         "managed": ["codex", "world"],
         "shares": {
-            "codex": {"mode": "direct", "hosts": ["pc", "hjl"], "path": ".codex", "ignorePatterns": ["*.lock"]},
-            "world": {"mode": "zstd", "hosts": ["pc", "hjl"], "path": "Game/world", "ignorePatterns": []},
+            "codex": {"hosts": ["pc", "hjl"], "path": ".codex", "ignorePatterns": ["*.lock"]},
+            "world": {"hosts": ["pc", "hjl"], "path": "Game/world", "ignorePatterns": []},
         },
     }
     with TemporaryDirectory() as tmp:
@@ -193,8 +184,11 @@ def test_local_pairing():
             # 1. 初始清理 legacy introducedBy 并保留非托管目录，落盘 .stignore + .stfolder 后单次 PUT
             easync.configure(api, home, cfg, "lap")
             assert conf["devices"] == [{"deviceID": "lap"}]
-            assert {f["id"] for f in conf["folders"]} == {"personal", "codex", "easync-world"}
+            assert {f["id"] for f in conf["folders"]} == {"personal", "codex", "world"}
             assert members("codex") == [{"deviceID": "lap"}]
+            world = next(f for f in conf["folders"] if f["id"] == "world")
+            assert world["path"] == str(home / "Game/world") and world["fsWatcherDelayS"] == 30
+            assert world["versioning"]["type"] == "staggered" and world["versioning"]["params"]["maxAge"] == "2592000"
             assert (home / ".codex/.stignore").read_text() == "*.lock\n"
             assert (home / ".codex/.stfolder").is_dir()
             assert puts == 1
@@ -204,7 +198,7 @@ def test_local_pairing():
             easync.configure(api, home, cfg, "lap")
             assert {d["deviceID"] for d in conf["devices"]} == {"lap", peer_ids[0]}
             assert {m["deviceID"] for m in members("codex")} == {"lap", peer_ids[0]}
-            assert {m["deviceID"] for m in members("easync-world")} == {"lap", peer_ids[0]}
+            assert {m["deviceID"] for m in members("world")} == {"lap", peer_ids[0]}
             assert puts == 2
 
             # 3. 已连接跳过探测 + 配置无变更跳过冗余 PUT
@@ -232,7 +226,7 @@ def test_local_pairing():
             easync.configure(api, home, cfg, "lap")
             assert {d["deviceID"] for d in conf["devices"]} == {"lap", peer_ids[1]}
             assert {m["deviceID"] for m in members("codex")} == {"lap", peer_ids[1]}
-            assert {m["deviceID"] for m in members("easync-world")} == {"lap", peer_ids[1]}
+            assert {m["deviceID"] for m in members("world")} == {"lap", peer_ids[1]}
 
             # 6. 两个主机意外返回相同 deviceID 拒绝冲突
             probe_behavior["192.0.2.3"] = peer_ids[1]
@@ -246,7 +240,7 @@ def test_local_pairing():
             easync.configure(api, home, cfg, "lap")
             assert conf["devices"] == [{"deviceID": "lap"}]
             assert members("codex") == [{"deviceID": "lap"}]
-            assert members("easync-world") == [{"deviceID": "lap"}]
+            assert members("world") == [{"deviceID": "lap"}]
 
 
 def test_status_is_read_only():
@@ -258,7 +252,7 @@ def test_status_is_read_only():
         "/rest/stats/folder": {},
         "/rest/db/status?folder=codex": {"state": "idle", "localFiles": 1},
     }
-    cfg = {"shares": {"codex": {"mode": "direct"}}, "peers": {}}
+    cfg = {"shares": {"codex": {}}, "peers": {}}
     with TemporaryDirectory() as tmp, \
          patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="")), \
          patch.object(easync.SyncthingAPI, "call", side_effect=lambda method, path, **kw: replies.get(path)) as call:
@@ -274,7 +268,7 @@ def test_reconcile_and_reset():
             "peers": {"pc": "192.0.2.1"},
             "managed": ["notes", "world"],
             "shares": {
-                k: {"mode": "direct", "path": k, "hosts": ["pc"], "ignorePatterns": []}
+                k: {"path": k, "hosts": ["pc"], "ignorePatterns": []}
                 for k in ("notes", "world")
             },
         }
@@ -329,15 +323,14 @@ def test_reconcile_and_reset():
 def test_direct_recovery_guards():
     with TemporaryDirectory() as tmp:
         home = Path(tmp)
-        write_cfg(home, host="lap")
+        write_cfg(home)
         for cmd in ("pause", "resume", "restore"):
             run(home, cmd, fail=True)
             assert "未知同步资源" in run(home, cmd, "missing", fail=True)
-        assert "direct" in run(home, "restore", "minecraft", fail=True)
         world = home / "world"
         (world / ".stfolder").mkdir(parents=True)
         (world / "level.dat").write_text("local")
-        share = {"path": "world", "mode": "direct", "hosts": ["pc"], "ignorePatterns": ["session.lock"]}
+        share = {"path": "world", "hosts": ["pc"], "ignorePatterns": ["session.lock"]}
         old = "2026-01-01T10:00:00+08:00"
         new = "2026-01-01T04:00:00Z"
         versions = {name: [{"versionTime": ts, "size": 4} for ts in (old, new)]
@@ -403,9 +396,9 @@ def test_live_status():
 
         port = free_port()
         env = {"STGUIADDRESS": f"http://127.0.0.1:{port}"}
-        write_cfg(home, host="lap", peers={"pc": "192.0.2.1"}, shares={
-            "codex": {"mode": "direct", "path": "live-codex", "hosts": ["pc"], "ignorePatterns": ["*.tmp"], "keep": 3},
-            "mc": {"mode": "zstd", "path": "world", "hosts": ["pc"], "ignorePatterns": [], "keep": 3},
+        write_cfg(home, peers={"pc": "192.0.2.1"}, shares={
+            "codex": {"path": "live-codex", "hosts": ["pc"], "ignorePatterns": ["*.tmp"]},
+            "mc": {"path": "world", "hosts": ["pc"], "ignorePatterns": []},
         })
         (home / "live-codex").mkdir()
 
@@ -444,7 +437,7 @@ def test_live_status():
 
             for cmd in ("pause", "resume"):
                 run(home, cmd, "mc", extra_env=env)
-                assert api.call("GET", "/rest/config/folders/easync-mc")["paused"] == (cmd == "pause")
+                assert api.call("GET", "/rest/config/folders/mc")["paused"] == (cmd == "pause")
                 assert not api.call("GET", "/rest/config/folders/codex")["paused"]
                 assert api.call("GET", "/rest/config/folders/paused-dir")["paused"]
         finally:
@@ -490,7 +483,7 @@ def test_watch_retries_unpaired_peers():
          patch.object(easync.time, "monotonic", side_effect=lambda: sum(waits)), \
          patch.object(easync.select, "select", side_effect=wait):
         home = Path(tmp)
-        cfg = json.loads(write_cfg(home, host="lap", peers={"pc": "192.0.2.1", "hjl": "192.0.2.3"}).read_text())
+        cfg = json.loads(write_cfg(home, peers={"pc": "192.0.2.1", "hjl": "192.0.2.3"}).read_text())
         with TestCase().assertRaises(_StopWatch):
             easync.watch(home, cfg, delays=())
 
@@ -512,8 +505,8 @@ def test_live_watch_events_and_sigusr1():
         lap_id = generate_device(lap_st, listen_port=lap_sync)
         pc_id = generate_device(pc_st, listen_port=pc_sync)
 
-        write_cfg(lap, host="lap", peers={"pc": "127.0.0.1"}, shares={
-            "codex": {"mode": "direct", "path": "live-codex", "hosts": ["pc"], "ignorePatterns": [], "keep": 3},
+        write_cfg(lap, peers={"pc": "127.0.0.1"}, shares={
+            "codex": {"path": "live-codex", "hosts": ["pc"], "ignorePatterns": []},
         })
         cfg = json.loads((lap / "easync.json").read_text())
 
@@ -625,187 +618,6 @@ def test_live_watch_events_and_sigusr1():
                     p.wait(timeout=15)
 
 
-# --- 快照交接、分叉与安全校验测试 ---
-
-def test_archive_repair_and_retention():
-    with TemporaryDirectory() as tmp:
-        home = Path(tmp)
-        stub_et(home)
-        write_cfg(home, host="lap")
-        world = home / "Game/world"
-        world.mkdir(parents=True)
-        (world / "level.dat").write_text("v1")
-        run(home, "push")
-        store = home / ".local/share/easync/minecraft"
-        state = home / ".local/state/easync/minecraft.head"
-        version = state.read_text()
-        archive, = store.glob("*.tar.zst")
-        original = archive.read_bytes()
-
-        for damage in (None, b"broken"):
-            archive.unlink() if damage is None else archive.write_bytes(damage)
-            assert "快照包" in run(home, "status", fail=True)
-            run(home, "push")
-            assert archive.read_bytes() == original and state.read_text() == version
-            assert "clean" in run(home, "status", fail=True)
-
-        shutil.rmtree(world)
-        assert "工作目录不存在" in run(home, "status", fail=True)
-        run(home, "pull")
-        assert (world / "level.dat").read_text() == "v1"
-
-        (world / "level.dat").write_text("v2")
-        run(home, "push")
-        write_cfg(home, host="lap", keep=1)
-        shutil.rmtree(world)
-        run(home, "pull")
-        assert archive.exists() and (world / "level.dat").read_text() == "v2"
-
-        (store / f"{state.read_text()}.json").unlink()
-        for cmd in ("push", "pull", "status"):
-            assert "本机版本" in run(home, cmd, fail=True)
-
-    with TemporaryDirectory() as tmp:
-        store = Path(tmp)
-        old, recent, head, incoming = [str(i) * 64 for i in range(4)]
-        for stamp in ("1", "2"):
-            records = {
-                "z": dict(archive=old, parents=[], time=stamp),
-                "b": dict(archive=recent, parents=["z"], time="1"),
-                "a": dict(archive=head, parents=["b"], time="1"),
-            }
-            for blob in (old, recent, head, incoming):
-                (store / f"{blob}.tar.zst").touch()
-            easync.prune_archives(store, records, ["a"], "a", 2)
-            assert (store / f"{incoming}.tar.zst").exists()
-            assert (store / f"{recent}.tar.zst").exists()
-            assert not (store / f"{old}.tar.zst").exists()
-
-
-def test_zstd_handoff_fork_rollback_guards():
-    with TemporaryDirectory() as tmp:
-        lap, pc = Path(tmp) / "lap", Path(tmp) / "pc"
-        for h in (lap, pc):
-            h.mkdir()
-            stub_et(h, ok=True)
-            write_cfg(h, host=h.name, keep=3)
-
-        ext_lap = Path(tmp) / "disk-lap"
-        ext_lap.mkdir()
-        (lap / "Game").symlink_to(ext_lap)
-        w_lap, w_pc = lap / "Game/world", pc / "Game/world"
-        (w_lap / "DIM-1").mkdir(parents=True)
-        (w_lap / ".stfolder").mkdir()
-        (w_lap / "level.dat").write_text("v1")
-        (w_lap / "session.lock").write_text("active-lock")
-
-        # 1. 发布与拉取 + 幂等跳过
-        run(lap, "push", "minecraft")
-        assert "无新改动" in run(lap, "push", "minecraft")
-        sync_stores(lap, pc)
-        run(pc, "pull", "minecraft")
-        assert (w_pc / "level.dat").read_text() == "v1" and (w_pc / "DIM-1").is_dir()
-        assert not (w_pc / "session.lock").exists() and not (w_pc / ".stfolder").exists()
-
-        # 2. 脏目录保护与原子整包替换
-        (w_pc / "region").mkdir()
-        (w_pc / "level.dat").write_text("v2-3hours")
-        (w_pc / "region/r.1.0.mca").write_text("far-chunks")
-        run(pc, "push", "minecraft")
-        sync_stores(pc, lap)
-
-        (w_lap / "level.dat").write_text("v1-accidental")
-        (w_lap / "region").mkdir()
-        (w_lap / "region/r.0.0.mca").write_text("spawn-5s")
-        run(lap, "pull", "minecraft", stdin="n\n", fail=True)
-        assert (w_lap / "level.dat").read_text() == "v1-accidental"
-
-        lock = w_lap / "session.lock"
-        assert "拒绝删除忽略项" in run(lap, "pull", "minecraft", stdin="discard\n", fail=True)
-        assert lock.read_text() == "active-lock"
-        assert (w_lap / "level.dat").read_text() == "v1-accidental"
-        lock.rename(lap / "session.lock")
-        run(lap, "pull", "minecraft", stdin="discard\n")
-        assert (w_lap / "level.dat").read_text() == "v2-3hours"
-        assert (w_lap / "region/r.1.0.mca").read_text() == "far-chunks"
-        assert not (w_lap / "region/r.0.0.mca").exists()
-
-        # 3. 离线分叉裁决
-        (w_lap / "level.dat").write_text("v3-lap")
-        run(lap, "push", "minecraft")
-        (w_pc / "level.dat").write_text("v3-pc")
-        run(pc, "push", "minecraft")
-        sync_stores(lap, pc)
-        sync_stores(pc, lap)
-
-        assert "分叉" in run(lap, fail=True)
-        run(lap, "pull", "minecraft", stdin="\n", fail=True)
-        pc_ver = [l for l in run(pc, "list", "minecraft").splitlines() if "pc" in l and "*" in l][0].split()[0]
-        lap_store = lap / ".local/share/easync/minecraft"
-        before_zst = set(lap_store.glob("*.tar.zst"))
-        run(lap, "pull", "minecraft", "--choose", pc_ver)
-        assert set(lap_store.glob("*.tar.zst")) <= before_zst
-        assert (w_lap / "level.dat").read_text() == "v3-pc"
-        sync_stores(lap, pc)
-        run(pc, "pull", "minecraft")
-        assert (w_pc / "level.dat").read_text() == "v3-pc"
-
-        # 4. 传输中缺失包报错 + keep=3 自动回收 + --choose 历史回滚
-        (w_lap / "level.dat").write_text("v4-inflight")
-        run(lap, "push", "minecraft")
-        for jf in lap_store.glob("*.json"):
-            shutil.copy2(jf, pc / ".local/share/easync/minecraft" / jf.name)
-        assert "传输" in run(pc, "pull", "minecraft", fail=True)
-
-        hashes = []
-        for idx in range(5):
-            (w_lap / "level.dat").write_text(f"gc-{idx}")
-            hashes.append(run(lap, "push", "minecraft").strip().split()[-1])
-        assert len(list(lap_store.glob("*.tar.zst"))) == 3
-        for bad in ("", "invalid", hashes[0]):
-            run(lap, "pull", "minecraft", "--choose", bad, "--discard-local", fail=True)
-        run(lap, "pull", "minecraft", "--choose", hashes[-2])
-        assert (w_lap / "level.dat").read_text() == "gc-3"
-
-        # 5. 解压竞态、非空忽略项与内部软链拦截
-        share = {"path": "Game/world", "ignorePatterns": ["session.lock", "*.local"], "keep": 3}
-        args = SimpleNamespace(cmd="pull", choose=hashes[-1], discard_local=True)
-        cfg = {"hostName": "lap"}
-        extract = easync.tarfile.TarFile.extractall
-
-        def concurrent_write(*a, **kw):
-            extract(*a, **kw)
-            (w_lap / "level.dat").write_text("concurrent")
-
-        with patch.object(easync.tarfile.TarFile, "extractall", concurrent_write), TestCase().assertRaises(ValueError):
-            easync.run_zstd_op(args, lap, cfg, "minecraft", share)
-        assert (w_lap / "level.dat").read_text() == "concurrent"
-
-        (w_lap / ".stversions").mkdir()
-        for item in (w_lap / ".stversions/old", w_lap / "saved.local"):
-            item.write_text("keep")
-            with TestCase().assertRaises(ValueError):
-                easync.run_zstd_op(args, lap, cfg, "minecraft", share)
-            item.unlink()
-
-        real_run = subprocess.run
-        for name in ("level.dat", "session.lock"):
-            def write_before_exchange(*a, **kw):
-                (w_lap / name).write_text("late")
-                return real_run(*a, **kw)
-
-            with patch.object(subprocess, "run", write_before_exchange), TestCase().assertRaises(ValueError) as err:
-                easync.run_zstd_op(args, lap, cfg, "minecraft", share)
-            old, = w_lap.parent.glob(".easync-*")
-            assert str(old) in str(err.exception) and (old / name).read_text() == "late"
-            assert (w_lap / "level.dat").read_text() == "gc-4"
-            shutil.rmtree(w_lap)
-            old.rename(w_lap)
-
-        (w_lap / "evil").symlink_to("/etc/passwd")
-        run(lap, "push", "minecraft", fail=True)
-
-
 def test_three_hosts_different_paths():
     paths = {
         "pc": "Game/Mite/saves/float copy",
@@ -834,13 +646,11 @@ def test_three_hosts_different_paths():
                 st_dir = home / ".local/state/syncthing"
                 generate_device(st_dir, listen_port=sync_ports[name], listen_ip=ips[name])
                 peers = {other: f"{ips[other]}:{sync_ports[other]}" for other in paths if other != name}
-                write_cfg(home, host=name, peers=peers, shares={
+                write_cfg(home, peers=peers, shares={
                     "minecraft": {
-                        "mode": "direct",
                         "path": paths[name],
                         "hosts": list(paths),
                         "ignorePatterns": ["session.lock"],
-                        "keep": 3,
                     }
                 })
                 procs.append(subprocess.Popen(
@@ -892,20 +702,6 @@ def test_three_hosts_different_paths():
                     p.terminate()
                     p.wait(timeout=15)
 
-        for name, home in homes.items():
-            cfg = json.loads((home / "easync.json").read_text())
-            cfg["shares"]["minecraft"]["mode"] = "zstd"
-            (home / "easync.json").write_text(json.dumps(cfg))
-
-        (pc_world / "level.dat").write_text("zstd-v2")
-        run(homes["pc"], "push", "minecraft")
-        sync_stores(homes["pc"], homes["lap"])
-        sync_stores(homes["pc"], homes["hjl"])
-        run(homes["lap"], "pull", "minecraft", "--discard-local")
-        run(homes["hjl"], "pull", "minecraft", "--discard-local")
-        assert (lap_world / "level.dat").read_text() == "zstd-v2"
-        assert (hjl_world / "level.dat").read_text() == "zstd-v2"
-
 
 def test_reset_recovers_marker_and_resyncs():
     def wait_until(pred, timeout=20.0):
@@ -931,13 +727,11 @@ def test_reset_recovers_marker_and_resyncs():
                 st_dir = home / ".local/state/syncthing"
                 generate_device(st_dir, listen_port=sync_ports[name], listen_ip=ips[name])
                 other = "lap" if name == "pc" else "pc"
-                write_cfg(home, host=name, peers={other: f"{ips[other]}:{sync_ports[other]}"}, shares={
+                write_cfg(home, peers={other: f"{ips[other]}:{sync_ports[other]}"}, shares={
                     "minecraft": {
-                        "mode": "direct",
                         "path": "world",
                         "hosts": list(hosts),
                         "ignorePatterns": ["session.lock"],
-                        "keep": 3,
                     }
                 })
                 procs.append(subprocess.Popen(
@@ -1054,8 +848,6 @@ if __name__ == "__main__":
     test_direct_recovery_guards()
     test_status_is_read_only()
     test_watch_retries_unpaired_peers()
-    test_archive_repair_and_retention()
-    test_zstd_handoff_fork_rollback_guards()
     test_live_status()
     test_live_watch_events_and_sigusr1()
     test_three_hosts_different_paths()
