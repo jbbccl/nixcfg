@@ -80,5 +80,6 @@
     # 游戏
     wine.enable = true;
     hmcl.enable = true;
+    ludusavi.enable = true;
   };
 }

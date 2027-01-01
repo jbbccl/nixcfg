@@ -13,6 +13,7 @@ in {
       agy-annotations.hosts = aiHosts "antigravity";
       codex.hosts = aiHosts "codex";
       dsh.hosts = aiHosts "dsh";
+      ludusavi.hosts = enabledHosts "ludusavi" ["lap" "pc"];
       minecraft.hosts = enabledHosts "hmcl" ["lap" "pc" "hjl"];
     };
 

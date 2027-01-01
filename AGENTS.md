@@ -99,6 +99,8 @@ Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches w
 
 Keep post-sync work in the consuming application. Codex repairs its session index at launch. HMCL declares the Minecraft share path and ignores `session.lock`. Snapshot replacement must protect ignored application files.
 
+`features.ludusavi.enable` on lap and pc provides `ludu push|list|pull <path>`. The directory basename identifies the save. Each host publishes under `~/.local/share/ludusavi/backups/<host>/`. List uses the configured host allowlist, including local history. Pull prompts when multiple peers have eligible versions. Use `--from <host>` for a specific source, including the local host. Keep trial saves outside live Syncthing shares. Pull requires an absent or empty destination.
+
 There are four targets, all x86_64-linux:
 
 - lap: main laptop, host/lap/configuration.nix (`common` + `lite` + `daily` + `dev`); enables `features.i915-sriov`, full dev/ops/sec, and safeeyes

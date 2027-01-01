@@ -119,6 +119,9 @@ self: let
   hasPkg = name: c: lib.any (p: lib.getName p == name) c.home-manager.users.${c.core.user.username}.home.packages;
   iso = self.nixosConfigurations.install-iso;
   lap = self.nixosConfigurations.lap.config;
+  lapUser = lap.home-manager.users.${lap.core.user.username};
+  ludusavi = builtins.fromJSON lapUser.xdg.configFile."ludusavi/config.yaml".text;
+  backups = "${lapUser.home.homeDirectory}/.local/share/ludusavi/backups";
   lapNoApps = (self.nixosConfigurations.lap.extendModules {
     modules = [{
       features.codex.enable = lib.mkForce false;
@@ -176,7 +179,11 @@ in
   assert lap.features.sync.peers == {hjl = "10.144.144.3"; pc = "10.144.144.1";};
   assert sync.networking.firewall.interfaces.easytier0.allowedTCPPorts == [22000];
   assert lap.features.easytier.relayTunnel == "lap-tunnel";
-  assert builtins.attrNames lap.features.sync.shares == ["agy" "agy-annotations" "codex" "dsh" "minecraft"];
+  assert builtins.attrNames lap.features.sync.shares == ["agy" "agy-annotations" "codex" "dsh" "ludusavi" "minecraft"];
+  assert hasPkg "ludusavi" lap && hasPkg "ludu" lap;
+  assert lap.features.sync.shares.ludusavi.hosts == ["lap" "pc"];
+  assert lap.features.sync.shares.ludusavi.path == ".local/share/ludusavi/backups";
+  assert ludusavi.backup.path == "${backups}/lap" && ludusavi.restore.path == ludusavi.backup.path;
   assert lap.features.sync.shares.minecraft.mode == "direct";
   assert lap.features.sync.shares.minecraft.path == "Game/Mite/.minecraft/MITE/saves/1.6.4/float copy";
   assert lap.features.sync.shares.minecraft.ignorePatterns == ["session.lock"];

@@ -47,6 +47,7 @@
     # 游戏
     wine.enable = true;
     hmcl.enable = true;
+    ludusavi.enable = true;
     steam.enable = true;
     linuwowo.enable = true;
     gamepad = {

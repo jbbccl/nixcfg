@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | `agy`、`agy-annotations`、`codex`、`dsh` | 启用了相应应用的 `lap`、`pc` | `direct`：实时直连同步，保留 30 天阶梯历史 |
 | `minecraft` | 启用了 HMCL 的 `lap`、`pc`、`hjl` | `direct`：实时直连同步（需防双端离线拼接时可设为 `zstd`） |
+| `ludusavi` | 启用了 Ludusavi 的 `lap`、`pc` | `direct`：同步 [Ludusavi 试用备份](../../../README.md#试用-ludusavi)，按发布主机分目录 |
 
 若各主机目录路径不同，可在 [host/sync.nix](../../../host/sync.nix) 按 `${hostName}` 映射（或在单机 `host/<主机>/configuration.nix` 覆盖 `features.sync.shares.<共享名>.path`）：
 
