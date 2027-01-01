@@ -1,9 +1,14 @@
 {lib, ...}: {
   programs.virt-manager.enable = lib.mkDefault true;
-  # 下游仍可通过旧列表一次替换语言集合。
-  modules.lang.list = lib.mkDefault ["c-cpp" "javascript" "python" "rust" "go" "java"];
 
   features = lib.mkDefault {
+    c-cpp.enable = true;
+    javascript.enable = true;
+    python.enable = true;
+    rust.enable = true;
+    go.enable = true;
+    java.enable = true;
+
     # 系统与命令行
     audio.enable = true;
     audio.bluetooth = true;

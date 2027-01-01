@@ -7,9 +7,7 @@
 }: let
   cfg = config.features.python;
 in {
-  options.features.python.enable = lib.mkEnableOption "the Python toolchain" // {
-    default = builtins.elem "python" config.modules.lang.list;
-  };
+  options.features.python.enable = lib.mkEnableOption "the Python toolchain";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username} = {

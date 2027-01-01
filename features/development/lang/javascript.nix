@@ -7,9 +7,7 @@
 }: let
   cfg = config.features.javascript;
 in {
-  options.features.javascript.enable = lib.mkEnableOption "the JavaScript toolchain" // {
-    default = builtins.elem "javascript" config.modules.lang.list;
-  };
+  options.features.javascript.enable = lib.mkEnableOption "the JavaScript toolchain";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username} = {

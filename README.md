@@ -58,3 +58,5 @@ nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 nix flake update nixcfg
 sudo nixos-rebuild switch --flake .#myhost
 ```
+
+语言工具链通过 `features.<语言>.enable` 单独配置，`allin` 默认启用全部六种工具链。

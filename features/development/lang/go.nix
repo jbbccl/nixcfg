@@ -7,9 +7,7 @@
 }: let
   cfg = config.features.go;
 in {
-  options.features.go.enable = lib.mkEnableOption "the Go toolchain" // {
-    default = builtins.elem "go" config.modules.lang.list;
-  };
+  options.features.go.enable = lib.mkEnableOption "the Go toolchain";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username} = {

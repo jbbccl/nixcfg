@@ -7,9 +7,7 @@
 }: let
   cfg = config.features.rust;
 in {
-  options.features.rust.enable = lib.mkEnableOption "the Rust toolchain" // {
-    default = builtins.elem "rust" config.modules.lang.list;
-  };
+  options.features.rust.enable = lib.mkEnableOption "the Rust toolchain";
 
   config = lib.mkIf cfg.enable {
     home-manager.users.${username} = {

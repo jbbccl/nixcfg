@@ -85,11 +85,11 @@ nixcfg/
 flake.nix is the root. It wires sharedModules (home-manager, sops-nix), exposes inputs.nixpkgs-stable (nixos-26.05) as a fallback when an unstable package fails to build, and exports `lib.mkSystem` plus `nixosModules.{common, lite, daily, dev, allin}` for external downstream host flakes.
 
 Shared host presets live under `profile/` using `lib.mkDefault`. Profile files are standalone and must not import one another.
-- `host/common.nix`: host-layer capability registration (core, features, secrets, compatibility aliases)
+- `host/common.nix`: host-layer capability registration (core, features, secrets)
 - `profile/lite.nix`: minimal CLI + desktop base (`xkb`, `fish`, `git`, `audio`, `theme`, greeter, niri, noctalia, kitty, neovim, yazi, brave-origin)
 - `profile/daily.nix`: daily-driver additions (bluetooth, kmscon, nix-ld, portable, labwc, waypaper, fcitx5/rime, thunar, vscodium/zed, gwenview, mpv, disk, packages, localsend, typst, mihomo)
 - `profile/dev.nix`: independent language switches, Zsh and container defaults
-- `profile/allin.nix`: full preset using the legacy language list for downstream compatibility
+- `profile/allin.nix`: full preset
 
 Keep exceptions in `host/<name>/configuration.nix`. Inspect evaluated switches with `nix run .#matrix`, locate definitions with `nix run .#explain -- pc cloudflared`, and check overrides with `nix eval .#checks.x86_64-linux.features.drvPath`.
 
@@ -163,22 +163,13 @@ Directories determine the matrix groups and explicit imports. Keep the public na
 For example, `features/desktop/shell/_noctalia/` exposes `features.noctalia.enable`.
 Use distinct names for collisions such as `features.desktop-packages` and `features.pentest-packages`.
 Existing core, secrets and native NixOS options keep their own namespaces.
-`host/legacy.nix` maps old public paths to canonical features. Use the canonical names for new callers.
+Use canonical features.* paths.
 
 New leaf modules expose only `.enable` by default.
 For shared resources, the provider declares typed, mergeable options with empty defaults and applies requests only when enabled. Consumers declare their own requirements inside their enable block and guard optional providers with `lib.optionalAttrs (options ? features.<provider>)`.
 For example, request private ports via `features.easytier.allowedTCPPorts` and `allowedUDPPorts`. Only EasyTier resolves the interface and writes its firewall rules. Keep service port lists out of host presets and provider modules.
 Do not add .select or .list aggregation layers.
 Mutual exclusion, such as display managers, is enforced by host configuration.
-
-Historical interfaces that still exist and must not be broken:
-
-- modules.lang.list in features/development/lang/__lang__.nix provides defaults for features.<language>.enable
-- desktop.base.theme aliases features.theme.mode
-- desktop.browser.default aliases features.browser.default
-
-When editing those modules or install-iso, keep the existing call sites working.
-Do not copy this pattern in new modules.
 
 # Global variables, secrets, and desktop notes
 

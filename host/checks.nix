@@ -6,23 +6,20 @@ self: let
       features.java.enable = false;
       features.easytier.enable = true;
       features.moonlight.enable = true;
-      modules.lang.python.enable = false;
+      features.python.enable = false;
     }
   ];
-  legacy = evaluate [
+  lite = evaluate [
     self.nixosModules.lite
     {
-      modules.lang.list = ["go"];
-      desktop.base.theme = null;
-      desktop.winMgr.niri.mouseAccelSpeed = -0.2;
-      desktop.shell._noctalia.enable = false;
-      apps.pentest.packages.enable = true;
-      apps.toolkits.vm-managers.enable = true;
-      apps.services.remote.private = {
-        streaming = {
-          enable = false;
-          sunshine = true;
-        };
+      features.go.enable = true;
+      features.theme.mode = null;
+      features.niri.mouseAccelSpeed = -0.2;
+      features.noctalia.enable = false;
+      features.pentest-packages.enable = true;
+      programs.virt-manager.enable = true;
+      features = {
+        sunshine.enable = false;
         easytier = {
           enable = true;
           ipv4 = "192.0.2.1/24";
@@ -37,7 +34,7 @@ self: let
   allin = evaluate [
     self.nixosModules.allin
     {
-      modules.lang.list = ["rust"];
+      features.java.enable = false;
       features.steam.enable = false;
     }
   ];
@@ -139,8 +136,8 @@ in
   assert lib.hasInfix "[features/desktop/wm]" table && !lib.hasInfix "[features/desktop/wm/niri]" table;
   assert lib.hasInfix "[features/development/lang]" table && lib.hasInfix "[features/network/remote]" table;
   assert lib.hasInfix "DESCRIPTION" table && !lib.hasInfix "Whether to enable " table;
-  assert dev.features.rust.enable && !dev.modules.lang.java.enable && !dev.features.python.enable;
-  assert dev.apps.services.remote.private.streaming.moonlight && !dev.services.sunshine.enable;
+  assert dev.features.rust.enable && !dev.features.java.enable && !dev.features.python.enable;
+  assert dev.features.moonlight.enable && !dev.services.sunshine.enable;
   assert !(dev.networking.firewall.interfaces ? easytier0);
   assert !(offline.networking.firewall.interfaces ? easytier0);
   assert lib.sort builtins.lessThan manual.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080 25565];
@@ -188,17 +185,17 @@ in
     lapNoApps.features.sync.shares.${id}.path == null
     && !(lib.elem "lap" lapNoApps.features.sync.shares.${id}.hosts)
   ) ["codex" "minecraft"];
-  assert legacy.features.go.enable && !legacy.features.rust.enable;
-  assert legacy.features.theme.mode == null && legacy.features.niri.mouseAccelSpeed == -0.2;
-  assert !legacy.features.noctalia.enable && legacy.desktop.browser.default == "brave-origin";
-  assert legacy.features.pentest-packages.enable && !legacy.features.desktop-packages.enable;
-  assert legacy.programs.virt-manager.enable && !legacy.services.sunshine.enable;
-  assert legacy.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080];
+  assert lite.features.go.enable && !lite.features.rust.enable;
+  assert lite.features.theme.mode == null && lite.features.niri.mouseAccelSpeed == -0.2;
+  assert !lite.features.noctalia.enable && lite.features.browser.default == "brave-origin";
+  assert lite.features.pentest-packages.enable && !lite.features.desktop-packages.enable;
+  assert lite.programs.virt-manager.enable && !lite.services.sunshine.enable;
+  assert lite.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080];
   assert lib.sort builtins.lessThan allin.networking.firewall.interfaces.easytier0.allowedTCPPorts == [25565 47984 47989 47990 48010];
   assert lib.sort builtins.lessThan allin.networking.firewall.interfaces.easytier0.allowedUDPPorts == [25565 47998 47999 48000 48002 48010];
   assert allin.features.rust.enable && !allin.features.java.enable && !allin.features.steam.enable;
   assert dev.features.wm.terminal == [] && dev.features.wm.browser == [] && dev.features.wm.fileManager == [];
-  assert legacy.features.wm.terminal == ["kitty"] && legacy.features.wm.browser == ["brave-origin"] && legacy.features.wm.fileManager == ["xdg-terminal-exec" "yazi"];
+  assert lite.features.wm.terminal == ["kitty"] && lite.features.wm.browser == ["brave-origin"] && lite.features.wm.fileManager == ["xdg-terminal-exec" "yazi"];
   assert allin.features.wm.terminal == ["kitty"] && allin.features.wm.browser == ["brave-origin"] && allin.features.wm.fileManager == ["thunar"];
   assert !(iso.config.sops.secrets ? api-key-env);
   iso.pkgs.runCommand "feature-checks" {} "touch $out"
