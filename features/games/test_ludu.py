@@ -32,19 +32,19 @@ with TemporaryDirectory() as tmp:
     assert "/ludusavi/mc-test/level.dat" in preview and "session.lock" not in preview
     assert "移走旧存档" in run("pull", world, fail=True)
 
-    def history(host, *versions):
-        game = root / "backups" / host / "mc-test"
+    def history(host, *versions, key="mc-test"):
+        game = root / "backups" / host / key
         game.mkdir(parents=True)
         backups = []
         for day, version in enumerate(versions, 1):
             (game / version).touch()
             backups.append({
                 "name": version, "when": f"2027-01-{day:02}T00:00:00Z",
-                "files": {f"/ludusavi/mc-test/{host}.dat": {"hash": "abc", "size": 4}},
+                "files": {f"/ludusavi/{key}/{host}.dat": {"hash": "abc", "size": 4}},
                 "registry": {"hash": None}, "children": [],
             })
         (game / "mapping.yaml").write_text(json.dumps({
-            "name": "mc-test", "drives": {"drive-0": ""}, "backups": backups,
+            "name": game.name, "drives": {"drive-0": ""}, "backups": backups,
         }))
 
     target = root / "another/mc-test"
@@ -67,4 +67,28 @@ with TemporaryDirectory() as tmp:
     (root / "backups/third/mc-test/third.zip").unlink()
     assert "third.zip  [缺失]" in run("list", target)
     run("pull", target, "--preview", "--from", "third", fail=True)
+    assert not target.exists()
+
+    source = world.rename(world.with_name("float copy"))
+    run("map", source, "mc/../escape", fail=True)
+    run("map", local, "mc/backup", fail=True)
+    (root / "live/.stfolder").mkdir(parents=True)
+    assert "Syncthing" in run("map", root / "live", "mc/live", fail=True)
+    run("map", source, "mc/save1")
+    run("map", target, "/mc/save1", fail=True)
+    preview = run("push", "/mc/save1", "--preview")
+    assert "/ludusavi/mc/save1/level.dat" in preview and str(local / "mc") in preview
+    assert "session.lock" not in preview
+    run("pull", "/mc/save1", fail=True)
+    history("pc", "nested.zip", key="mc/save1")
+    history("third", "other.zip", key="other/save1")
+    listing = run("list", "/mc/save1")
+    assert "nested.zip" in listing and "other.zip" not in listing
+    run("unmap", "/mc/save1")
+    assert (source / "level.dat").read_text() == "test"
+    assert "未绑定" in run("pull", "/mc/save1", "--preview", fail=True)
+    run("map", target, "/mc/save1")
+    assert str(target / "pc.dat") in run("pull", "/mc/save1", "--preview")
+    (local / "mc").symlink_to(root / "another", target_is_directory=True)
+    assert "软链接" in run("list", "/mc/save1", fail=True)
     assert not target.exists()
