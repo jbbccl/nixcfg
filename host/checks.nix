@@ -65,6 +65,20 @@ self: let
     features.ssh.enable = true;
     features.codex.enable = true;
   }];
+  noSecretsDeclared = evaluate [{
+    fileSystems."/" = {device = "/dev/null"; fsType = "ext4";};
+    boot.loader.grub.devices = ["nodev"];
+    core.user.username = "testuser";
+    secrets.ignoreMissing = true;
+    features.mihomo.enable = true;
+    features.easytier = {
+      enable = true;
+      relayTunnel = "missing-tunnel";
+    };
+    features.cloudflared.enable = true;
+    features.ssh.enable = true;
+    features.codex.enable = true;
+  }];
   testPeers = {
     pc = "192.0.2.1";
     hjl = "192.0.2.3";
@@ -215,4 +229,13 @@ in
   assert assertionsPass noSecrets && noSecrets.sops.secrets == {};
   assert !noSecrets.services.mihomo.enable && !noSecrets.services.easytier.enable && !noSecrets.services.cloudflared.enable;
   assert hasPkg "sshs" noSecrets && hasPkg "codex-wrapped" noSecrets && builtins.length noSecrets.warnings == 5;
+  assert builtins.sort builtins.lessThan (builtins.attrNames noSecretsDeclared.sops.secrets) == [
+    "airports/01"
+    "airports/02"
+    "api-key-env"
+    "cloudflared-missing-tunnel"
+    "easytier/network_name"
+    "easytier/network_secret"
+    "github"
+  ];
   iso.pkgs.runCommand "feature-checks" {} "touch $out"

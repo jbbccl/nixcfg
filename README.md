@@ -7,6 +7,7 @@
 ```bash
 nix run .#matrix                  # 查看各主机的功能开关
 nix run .#explain -- pc cloudflared  # 查询某项配置来自哪里
+nix run .#secrets                 # 按当前主机补齐缺失的 sops 文件与 YAML 键
 nix eval --raw .#checks.x86_64-linux.features.drvPath
 nix eval .#nixosConfigurations.lap.config.system.build.toplevel.drvPath
 ```

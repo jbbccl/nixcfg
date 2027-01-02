@@ -59,11 +59,17 @@
 
     checks.${system}.features = import ./host/checks.nix self;
 
-    apps.${system} = import ./host/matrix.nix {
-      inherit pkgs;
-      hosts = self.nixosConfigurations;
-      root = self.outPath;
-    };
+    apps.${system} = let
+      args = {
+        inherit pkgs;
+        hosts = self.nixosConfigurations;
+        root = self.outPath;
+      };
+    in
+      (import ./host/matrix.nix args)
+      // {
+        secrets = import ./secrets/init.nix args;
+      };
 
     nixosModules = {
       common = ./host/common.nix;

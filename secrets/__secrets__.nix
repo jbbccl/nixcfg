@@ -6,11 +6,19 @@
   config,
   ...
 }: {
-  options.secrets.path = lib.mkOption {
-    type = lib.types.path;
-    default = "${self}/secrets/${username}";
-    apply = path: "${path}";
-    description = "sops secrets directory, override per host to avoid key conflicts";
+  options.secrets = {
+    path = lib.mkOption {
+      type = lib.types.path;
+      default = "${self}/secrets/${username}";
+      apply = path: "${path}";
+      description = "sops secrets directory, override per host to avoid key conflicts";
+    };
+    ignoreMissing = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      internal = true;
+      description = "ignore missing secret files when collecting declared sops.secrets";
+    };
   };
 
   config = {

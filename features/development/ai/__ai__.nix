@@ -9,7 +9,7 @@
   skills = import ./skills.nix {inherit lib pkgs;};
   anyCliAgent = cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable || cfg.codex.enable;
   apiKeysFile = config.secrets.path + "/api_keys.env";
-  hasApiKeys = builtins.pathExists apiKeysFile;
+  hasApiKeys = config.secrets.ignoreMissing || builtins.pathExists apiKeysFile;
 
   apiEnv = pkgs.writeShellScriptBin "apienv" ''
     set -euo pipefail

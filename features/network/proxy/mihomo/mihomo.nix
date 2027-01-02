@@ -6,7 +6,7 @@
 }: let
   cfg = config.features.mihomo;
   secretFile = config.secrets.path + "/secrets.yaml";
-  hasSecret = builtins.pathExists secretFile;
+  hasSecret = config.secrets.ignoreMissing || builtins.pathExists secretFile;
   active = cfg.enable && hasSecret;
   airports = import ../airports.nix {inherit config lib;};
   fakeIPv4 = host: {

@@ -9,7 +9,7 @@
   unit = "cloudflared-tunnel-${cfg.tunnelName}";
   secretName = "cloudflared-${cfg.tunnelName}";
   secretFile = config.secrets.path + "/${secretName}.json";
-  hasSecret = builtins.pathExists secretFile;
+  hasSecret = config.secrets.ignoreMissing || builtins.pathExists secretFile;
   active = cfg.enable && hasSecret;
   credentialsFile = config.sops.secrets.${secretName}.path;
   health = "${unit}-health";

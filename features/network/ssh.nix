@@ -6,7 +6,7 @@
   ...
 }: let
   secretFile = config.secrets.path + "/ssh_github.key";
-  hasSecret = builtins.pathExists secretFile;
+  hasSecret = config.secrets.ignoreMissing || builtins.pathExists secretFile;
 in {
   options.features.ssh.enable = lib.mkEnableOption "ssh (github key)";
 

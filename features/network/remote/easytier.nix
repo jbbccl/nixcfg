@@ -6,7 +6,7 @@
 }: let
   cfg = config.features.easytier;
   secretFile = config.secrets.path + "/secrets.yaml";
-  hasSecret = builtins.pathExists secretFile;
+  hasSecret = config.secrets.ignoreMissing || builtins.pathExists secretFile;
   active = cfg.enable && hasSecret;
   env = [config.sops.templates."easytier-env".path];
   entry = cfg.relayTunnel != null;
