@@ -8,15 +8,19 @@
   cfg = config.features;
   skills = import ./skills.nix {inherit lib pkgs;};
   anyCliAgent = cfg.opencode.enable || cfg.pi.enable || cfg.dsh.enable || cfg.codex.enable;
+  apiKeysFile = config.secrets.path + "/api_keys.env";
+  hasApiKeys = builtins.pathExists apiKeysFile;
 
   apiEnv = pkgs.writeShellScriptBin "apienv" ''
     set -euo pipefail
-    if [ -r ${config.sops.secrets.api-key-env.path} ]; then
-      set -a
-      # shellcheck disable=SC1091
-      source ${config.sops.secrets.api-key-env.path}
-      set +a
-    fi
+    ${lib.optionalString hasApiKeys ''
+      if [ -r ${config.sops.secrets.api-key-env.path} ]; then
+        set -a
+        # shellcheck disable=SC1091
+        source ${config.sops.secrets.api-key-env.path}
+        set +a
+      fi
+    ''}
     shell="''${SHELL:-${pkgs.fish}/bin/fish}"
     case "''${1:-}" in
       fish|zsh|bash)
@@ -49,13 +53,17 @@ in {
 
   config = lib.mkMerge [
     (lib.mkIf (anyCliAgent && cfg.apiKeyEnv.enable) {
-      sops.secrets.api-key-env = {
-        sopsFile = config.secrets.path + "/api_keys.env";
-        format = "dotenv";
-        key = "";
-        owner = username;
-        group = "users";
-        mode = "0400";
+      warnings = lib.optional (!hasApiKeys) "features.apiKeyEnv: 缺少 ${apiKeysFile}，跳过 AI API 密钥";
+
+      sops.secrets = lib.optionalAttrs hasApiKeys {
+        api-key-env = {
+          sopsFile = apiKeysFile;
+          format = "dotenv";
+          key = "";
+          owner = username;
+          group = "users";
+          mode = "0400";
+        };
       };
 
       environment.systemPackages = [apiEnv];

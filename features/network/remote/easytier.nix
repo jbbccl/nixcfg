@@ -5,6 +5,9 @@
   ...
 }: let
   cfg = config.features.easytier;
+  secretFile = config.secrets.path + "/secrets.yaml";
+  hasSecret = builtins.pathExists secretFile;
+  active = cfg.enable && hasSecret;
   env = [config.sops.templates."easytier-env".path];
   entry = cfg.relayTunnel != null;
   hasPeerSecrets = cfg.peerSecrets != [];
@@ -48,7 +51,10 @@ in {
   };
 
   config = lib.mkMerge [
-    (lib.mkIf cfg.enable {
+    (lib.mkIf (cfg.enable && !hasSecret) {
+      warnings = ["features.easytier: 缺少 ${secretFile}，已关闭 easytier"];
+    })
+    (lib.mkIf active {
       boot.kernelModules = ["tun"];
 
       users.users.easytier = {
@@ -77,10 +83,13 @@ in {
         });
       sops.templates =
         {
-          "easytier-env".content = ''
-            ET_NETWORK_NAME=${config.sops.placeholder."easytier/network_name"}
-            ET_NETWORK_SECRET=${config.sops.placeholder."easytier/network_secret"}
-          '';
+          "easytier-env" = {
+            restartUnits = ["easytier-default.service"] ++ lib.optional entry "easytier-gw.service";
+            content = ''
+              ET_NETWORK_NAME=${config.sops.placeholder."easytier/network_name"}
+              ET_NETWORK_SECRET=${config.sops.placeholder."easytier/network_secret"}
+            '';
+          };
         }
         // lib.optionalAttrs hasPeerSecrets {
           "easytier-peers" = {
@@ -91,8 +100,7 @@ in {
           };
         };
 
-      # 原来的 network-online 会把 NetworkManager-wait-online 拖进 boot 关键链;
-      # sops-install-secrets.service 在本机不存在(secrets 在 initrd 激活阶段写入)。
+      # 避免 network-online 把 NetworkManager-wait-online 拖进 boot 关键链。
       systemd.services =
         {
           easytier-default = {
@@ -173,7 +181,7 @@ in {
     })
 
     # ─── tunnel ───────────────────────
-    (lib.mkIf (cfg.enable && entry) {
+    (lib.mkIf (active && entry) {
       assertions = [
         {
           assertion = options ? features.cloudflared;

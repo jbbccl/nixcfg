@@ -3,7 +3,7 @@
   pkgs,
   preRun ? "",
 }: name: pkg: binary: let
-  setup = preRun + pkgs.lib.optionalString config.features.apiKeyEnv.enable ''
+  setup = preRun + pkgs.lib.optionalString (config.sops.secrets ? api-key-env) ''
     if [ -r ${config.sops.secrets.api-key-env.path} ]; then set -a; . ${config.sops.secrets.api-key-env.path}; set +a; fi
   '';
 in

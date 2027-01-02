@@ -5,6 +5,9 @@
   ...
 }: let
   cfg = config.features.mihomo;
+  secretFile = config.secrets.path + "/secrets.yaml";
+  hasSecret = builtins.pathExists secretFile;
+  active = cfg.enable && hasSecret;
   airports = import ../airports.nix {inherit config lib;};
   fakeIPv4 = host: {
     address = "198.18.0.${host}";
@@ -64,39 +67,44 @@ in {
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    sops.secrets = airports.secrets;
+  config = lib.mkMerge [
+    (lib.mkIf (cfg.enable && !hasSecret) {
+      warnings = ["features.mihomo: 缺少 ${secretFile}，已关闭 mihomo"];
+    })
+    (lib.mkIf active {
+      sops.secrets = airports.secrets;
 
-    sops.templates."mihomo-config.yaml" = {
-      owner = "root";
-      group = "root";
-      mode = "0400";
-      content = airports.substitute template;
-      restartUnits = ["mihomo.service"];
-    };
-
-    services.mihomo = {
-      enable = true;
-      configFile = config.sops.templates."mihomo-config.yaml".path;
-      webui = pkgs.metacubexd;
-      tunMode = true;
-    };
-    networking.firewall.trustedInterfaces = ["Meta"];
-    # exclude-uid 跳过 TUN 策略路由，主路由表仍需把 Fake-IP 送回 Meta。
-    networking.interfaces.Meta = lib.mkIf (cfg.dnsMode == "fake-ip" && cfg.tun.excludeUid != []) {
-      ipv4.routes = [(fakeIPv4 "0")];
-      ipv6.routes = [(fakeIPv6 "")];
-    };
-
-    systemd.services.mihomo = {
-      # 启动时 Wi-Fi 可能还没有 IPv6 地址，仍需建立双栈 TUN。
-      environment.SKIP_SYSTEM_IPV6_CHECK = "1";
-      after = lib.mkForce ["network.target"];
-      requires = lib.mkForce [];
-      serviceConfig = {
-        Restart = "on-failure";
-        RestartSec = "3s";
+      sops.templates."mihomo-config.yaml" = {
+        owner = "root";
+        group = "root";
+        mode = "0400";
+        content = airports.substitute template;
+        restartUnits = ["mihomo.service"];
       };
-    };
-  };
+
+      services.mihomo = {
+        enable = true;
+        configFile = config.sops.templates."mihomo-config.yaml".path;
+        webui = pkgs.metacubexd;
+        tunMode = true;
+      };
+      networking.firewall.trustedInterfaces = ["Meta"];
+      # exclude-uid 跳过 TUN 策略路由，主路由表仍需把 Fake-IP 送回 Meta。
+      networking.interfaces.Meta = lib.mkIf (cfg.dnsMode == "fake-ip" && cfg.tun.excludeUid != []) {
+        ipv4.routes = [(fakeIPv4 "0")];
+        ipv6.routes = [(fakeIPv6 "")];
+      };
+
+      systemd.services.mihomo = {
+        # 启动时 Wi-Fi 可能还没有 IPv6 地址，仍需建立双栈 TUN。
+        environment.SKIP_SYSTEM_IPV6_CHECK = "1";
+        after = lib.mkForce ["network.target"];
+        requires = lib.mkForce [];
+        serviceConfig = {
+          Restart = "on-failure";
+          RestartSec = "3s";
+        };
+      };
+    })
+  ];
 }

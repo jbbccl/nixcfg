@@ -188,8 +188,8 @@ To add a host:
 3. Keep all host-specific differences under host/<new-host>/
 4. Explicitly grant shared-resource access in `host/sync.nix` (peers auto-pair over EasyTier with no manual ID exchange).
 
-secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}".
-Hosts consuming secrets from another directory must set `secrets.path` (e.g. `./secrets` downstream). The ISO disables `features.apiKeyEnv.enable` and needs no personal secrets directory.
+secrets/__secrets__.nix defaults to secrets.path = "${self}/secrets/${username}" and sets sops.validateSopsFiles = false so hosts evaluate and build without ciphertexts or private keys. Modules that cannot work without their sopsFile (mihomo, easytier, cloudflared) disable themselves with a NixOS warning when the ciphertext file is absent; modules that still work without plaintext (SSH, AI CLIs) stay enabled and skip only their optional sops secret.
+Hosts consuming secrets from another directory must set `secrets.path` (e.g. `"${self}/secrets"` downstream). The ISO disables `features.apiKeyEnv.enable` and needs no personal secrets directory.
 
 Multiple window managers may be enabled at once.
 Each WM's xdg.portal dependencies must live inside its own mkIf cfg.enable block.

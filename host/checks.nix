@@ -52,6 +52,19 @@ self: let
     features.codex.enable = true;
     features.apiKeyEnv.enable = false;
   }];
+  noSecrets = evaluate [{
+    fileSystems."/" = {device = "/dev/null"; fsType = "ext4";};
+    boot.loader.grub.devices = ["nodev"];
+    core.user.username = "testuser";
+    features.mihomo.enable = true;
+    features.easytier = {
+      enable = true;
+      relayTunnel = "missing-tunnel";
+    };
+    features.cloudflared.enable = true;
+    features.ssh.enable = true;
+    features.codex.enable = true;
+  }];
   testPeers = {
     pc = "192.0.2.1";
     hjl = "192.0.2.3";
@@ -195,4 +208,7 @@ in
   assert lite.features.wm.terminal == ["kitty"] && lite.features.wm.browser == ["brave-origin"] && lite.features.wm.fileManager == ["xdg-terminal-exec" "yazi"];
   assert allin.features.wm.terminal == ["kitty"] && allin.features.wm.browser == ["brave-origin"] && allin.features.wm.fileManager == ["thunar"];
   assert !(iso.config.sops.secrets ? api-key-env);
+  assert assertionsPass noSecrets && noSecrets.sops.secrets == {};
+  assert !noSecrets.services.mihomo.enable && !noSecrets.services.easytier.enable && !noSecrets.services.cloudflared.enable;
+  assert hasPkg "sshs" noSecrets && hasPkg "codex-wrapped" noSecrets && builtins.length noSecrets.warnings == 5;
   iso.pkgs.runCommand "feature-checks" {} "touch $out"
