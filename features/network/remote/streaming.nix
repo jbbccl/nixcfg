@@ -9,17 +9,10 @@
   sunshineTCP = [ 47984 47989 47990 48010 ];
   sunshineUDP = [ 47998 47999 48000 48002 48010 ];
 in {
-  options.apps.services.remote.private.streaming.enable = lib.mkOption {
-    type = lib.types.bool;
-    visible = false;
-    default = sunshine.enable || moonlight.enable;
-    defaultText = lib.literalExpression "sunshine.enable || moonlight.enable";
-    description = "兼容旧配置，显式设为 false 可关闭所有串流功能";
-  };
   options.features.sunshine.enable = lib.mkEnableOption "sunshine";
   options.features.moonlight.enable = lib.mkEnableOption "moonlight";
 
-  config = lib.mkIf config.apps.services.remote.private.streaming.enable (lib.mkMerge [
+  config = lib.mkMerge [
     # 客户端
     (lib.mkIf moonlight.enable {
       environment.systemPackages = [ pkgs.moonlight-qt ];
@@ -45,5 +38,5 @@ in {
         iifname "wl*" udp dport { ${lib.concatMapStringsSep ", " toString sunshineUDP} } accept
       '';
     })
-  ]);
+  ];
 }

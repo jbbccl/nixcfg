@@ -21,15 +21,12 @@
     inherit (config) features;
     opts = options.features;
     toggles = lib.filterAttrs (_: feature: feature ? enable) opts;
-    streaming = config.apps.services.remote.private.streaming.enable;
   in
     lib.mapAttrs (_: feature: describe feature.enable feature.enable.value) toggles
     // {
       theme = describe opts.theme.mode (features.theme.mode != null);
       virt-manager = describe options.programs.virt-manager.enable config.programs.virt-manager.enable;
       apiKeyEnv = describe opts.apiKeyEnv.enable (config.sops.secrets ? api-key-env);
-      sunshine = describe opts.sunshine.enable (streaming && features.sunshine.enable);
-      moonlight = describe opts.moonlight.enable (streaming && features.moonlight.enable);
       "vnc.auto" = describe opts.vnc.auto (features.vnc.enable && features.vnc.auto);
       "gamepad.autoStart" = describe opts.gamepad.autoStart (features.gamepad.enable && features.gamepad.autoStart);
       "audio.bluetooth" = describe opts.audio.bluetooth (features.audio.enable && features.audio.bluetooth);

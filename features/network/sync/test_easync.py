@@ -171,7 +171,7 @@ def test_local_pairing():
             raw_map["".join(raw[i:i + 13] for i in range(0, 56, 14))] = pid
 
         conf = {
-            "devices": [{"deviceID": "lap"}, {"deviceID": "legacy-intro", "name": "hjl", "introducedBy": "old"}],
+            "devices": [{"deviceID": "lap"}, {"deviceID": "stale", "name": "removed"}],
             "folders": [{"id": "world"}, {"id": "personal"}],
         }
         conns = {}
@@ -206,7 +206,7 @@ def test_local_pairing():
             return next(f["devices"] for f in conf["folders"] if f["id"] == fid)
 
         with patch.object(easync.ssl, "get_server_certificate", side_effect=fake_cert):
-            # 1. 初始清理 legacy introducedBy 并保留非托管目录，落盘 .stignore + .stfolder 后单次 PUT
+            # 1. 初始清理未授权设备并保留非托管目录，落盘 .stignore + .stfolder 后单次 PUT
             easync.configure(api, home, cfg, "lap")
             assert conf["devices"] == [{"deviceID": "lap"}]
             assert {f["id"] for f in conf["folders"]} == {"personal", "codex", "world"}

@@ -185,7 +185,7 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
         by_id = {d["deviceID"]: d for d in orig_devices}
         by_name = {}
         for d in orig_devices:
-            if d["deviceID"] != my_id and not d.get("introducedBy") and d.get("name") in cfg["peers"]:
+            if d["deviceID"] != my_id and d.get("name") in cfg["peers"]:
                 by_name.setdefault(d["name"], d)
 
         # 1. 探测未连接或未配对的对端，生成目标设备表
@@ -214,8 +214,6 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
             else:
                 continue
             require(key not in devices, f"设备 ID 冲突: {host} ({key})")
-            if dev.get("introducedBy"):
-                del dev["introducedBy"]
             if by_name.get(host, {}).get("paused"):
                 dev["paused"] = True
             ip, port = split_peer(peer_addr)
@@ -250,10 +248,7 @@ def configure(api, home, cfg, my_id, discovered=None, *, reset=()):
             allowed = {my_id: members.get(my_id, {"deviceID": my_id})}
             for name in s["hosts"]:
                 if key := paired.get(name):
-                    member = dict(members.get(key, {"deviceID": key}))
-                    if member.get("introducedBy"):
-                        del member["introducedBy"]
-                    allowed[key] = member
+                    allowed[key] = dict(members.get(key, {"deviceID": key}))
             if allowed != members:
                 folder["devices"] = list(allowed.values())
             folders[fid] = folder
