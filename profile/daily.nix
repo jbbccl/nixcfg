@@ -15,7 +15,7 @@
     # 文件、编辑与影音
     thunar.enable = true;
     vscodium.enable = true;
-    zed.enable = true;
+    winc.enable = true;
     gwenview.enable = true;
     mpv.enable = true;
 

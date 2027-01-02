@@ -216,6 +216,9 @@ in
   assert lite.features.go.enable && !lite.features.rust.enable;
   assert lite.features.theme.mode == null && lite.features.niri.mouseAccelSpeed == -0.2;
   assert !lite.features.noctalia.enable && lite.features.browser.default == "brave-origin";
+  assert !(lite.xdg.mime.defaultApplications ? "text/plain");
+  assert manual.features.editor.default == "winc" && !manual.features.zed.enable && manual.xdg.mime.defaultApplications."text/plain" == "winc.desktop";
+  assert !(lapUser.xdg.configFile ? "winc/config.json") && lapUser.xdg.configFile ? "winc/themes/catppuccin-macchiato.json" && lapUser.home.activation ? wincMutableConfig;
   assert lite.features.pentest-packages.enable && !lite.features.desktop-packages.enable;
   assert lite.programs.virt-manager.enable && !lite.services.sunshine.enable;
   assert lite.networking.firewall.interfaces.easytier0.allowedTCPPorts == [6080];

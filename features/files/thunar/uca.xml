@@ -13,11 +13,11 @@
 	<directories/>
 </action>
 <action>
-	<icon>zed</icon>
-	<name>zeditor</name>
+	<icon>winc</icon>
+	<name>winc</name>
 	<submenu></submenu>
 	<unique-id>1774253299924057-1</unique-id>
-	<command>zeditor %f</command>
+	<command>winc %f</command>
 	<description></description>
 	<range>*</range>
 	<patterns>*</patterns>

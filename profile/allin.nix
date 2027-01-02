@@ -48,6 +48,7 @@
     # 编辑器、浏览器与影音
     neovim.enable = true;
     vscodium.enable = true;
+    winc.enable = true;
     zed.enable = true;
     brave-origin.enable = true;
     brave.enable = true;

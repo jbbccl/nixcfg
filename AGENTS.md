@@ -87,7 +87,7 @@ flake.nix is the root. It wires sharedModules (home-manager, sops-nix), exposes 
 Shared host presets live under `profile/` using `lib.mkDefault`. Profile files are standalone and must not import one another.
 - `host/common.nix`: host-layer capability registration (core, features, secrets)
 - `profile/lite.nix`: minimal CLI + desktop base (`xkb`, `fish`, `git`, `audio`, `theme`, greeter, niri, noctalia, kitty, neovim, yazi, brave-origin)
-- `profile/daily.nix`: daily-driver additions (bluetooth, kmscon, nix-ld, portable, labwc, waypaper, fcitx5/rime, thunar, vscodium/zed, gwenview, mpv, disk, packages, localsend, typst, mihomo)
+- `profile/daily.nix`: daily-driver additions (bluetooth, kmscon, nix-ld, portable, labwc, waypaper, fcitx5/rime, thunar, vscodium/winc, gwenview, mpv, disk, packages, localsend, typst, mihomo)
 - `profile/dev.nix`: independent language switches, Zsh and container defaults
 - `profile/allin.nix`: full preset
 
